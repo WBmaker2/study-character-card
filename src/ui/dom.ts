@@ -89,3 +89,19 @@ export function isIosLike(): boolean {
   const ua = navigator.userAgent;
   return /iPad|iPhone|iPod/.test(ua) || (ua.includes('Macintosh') && navigator.maxTouchPoints > 1);
 }
+
+/** 휴대폰·태블릿 등 모바일 기기인지 판별한다. (iOS 계열, Android/Mobile UA, 터치 중심 기기) */
+export function isMobileDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  if (isIosLike()) return true;
+  const ua = navigator.userAgent;
+  if (/Android|Mobile/i.test(ua)) return true;
+  const uaData = (navigator as Navigator & { userAgentData?: { mobile?: boolean } }).userAgentData;
+  if (uaData?.mobile === true) return true;
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(pointer: coarse)').matches &&
+    navigator.maxTouchPoints > 0
+  );
+}

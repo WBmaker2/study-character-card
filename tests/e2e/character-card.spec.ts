@@ -499,7 +499,7 @@ test.describe('접근성 · 설정', () => {
     const settings = page.locator('dialog.settings-modal[open]');
     await expect(settings).toBeVisible();
     await expect(settings).toContainText('교사용 안내');
-    await expect(settings).toContainText('v1.2.0');
+    await expect(settings).toContainText('v1.2.1');
     await expect(settings).toContainText('앱 설치 · 오프라인');
 
     // 글자 크기 크게: html 글자 크기가 20px(16px × 1.25)가 된다.

@@ -35,7 +35,8 @@ export type IconName =
   | 'undo'
   | 'timer'
   | 'upload'
-  | 'file';
+  | 'file'
+  | 'image';
 
 const ICON_PATHS: Record<IconName, string> = {
   arrowLeft: '<path d="M19 12H5"/><path d="m12 19-7-7 7-7"/>',
@@ -89,6 +90,8 @@ const ICON_PATHS: Record<IconName, string> = {
   timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M9 2h6"/>',
   upload: '<path d="M12 21V9"/><path d="m7 14 5-5 5 5"/><path d="M5 3h14"/>',
   file: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z"/><path d="M14 3v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/>',
+  image:
+    '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.5-4.5L7 20"/>',
 };
 
 /** 정적 아이콘 SVG. 항상 장식용(aria-hidden)으로 두고, 버튼에는 텍스트 라벨을 함께 제공한다. */

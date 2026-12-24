@@ -38,7 +38,7 @@ export function openSettingsDialog(callbacks: SettingsDialogCallbacks): void {
   const osReducedMotion =
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const version = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '1.2.0';
+  const version = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '1.2.1';
 
   const toneOptions = TONES.map(
     (tone) => `<label class="segmented-option">

@@ -186,6 +186,19 @@
   font-weight: 800;
 }
 
+/* 결과 화면: 모바일 사진함 저장 안내 */
+.save-mode-help {
+  margin: 10px 0 0;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.55;
+}
+
+.save-mode-help strong {
+  color: var(--ink);
+}
+
 /* 결과 화면: 시험 기간 루틴 링크 */
 .result-exam-link {
   display: inline-flex;

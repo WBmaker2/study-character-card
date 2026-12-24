@@ -1,6 +1,6 @@
 import { getType } from '../domain/content';
 import type { TestResult, Tone } from '../domain/types';
-import { dataUrlToBlob, isIosLike, pngFileName } from './dom';
+import { dataUrlToBlob, isIosLike, isMobileDevice, pngFileName } from './dom';
 import { buildTextSummary, CARD_FIXED_WIDTH } from './result-card';
 
 export interface CardPng {
@@ -143,19 +143,26 @@ export function showImageFallbackDialog(
 export type SavePngResult = { ok: true; png: CardPng } | { ok: false; reason: 'ios' | 'failed' };
 
 /**
- * PNG 저장. 데스크톱/안드로이드에서는 다운로드를 바로 시작하고,
- * iOS 계열이나 실패 시에는 길게 눌러 저장·인쇄 안내 대화상자를 띄운다.
+ * PNG 저장. 데스크톱에서는 다운로드를 바로 시작하고,
+ * iOS 계열이거나 실패 시에는 길게 눌러 저장·인쇄 안내 대화상자를 띄운다.
+ * (모바일에서 공유 시트를 쓸 수 있으면 saveCardToGallery가 사진함 저장 흐름을 맡는다.)
  */
-export async function saveCardPng(cardEl: HTMLElement, result: TestResult): Promise<SavePngResult> {
-  let png: CardPng | null = null;
-  try {
-    png = await generateCardPng(cardEl, result);
-  } catch (error) {
-    console.error('카드 PNG 생성 실패', error);
-    showImageFallbackDialog(null, {
-      message: '이미지를 바로 만들지 못했어요. 인쇄로 저장하거나 잠시 뒤 다시 시도해 주세요.',
-    });
-    return { ok: false, reason: 'failed' };
+export async function saveCardPng(
+  cardEl: HTMLElement,
+  result: TestResult,
+  prebuilt?: CardPng,
+): Promise<SavePngResult> {
+  let png: CardPng | null = prebuilt ?? null;
+  if (!png) {
+    try {
+      png = await generateCardPng(cardEl, result);
+    } catch (error) {
+      console.error('카드 PNG 생성 실패', error);
+      showImageFallbackDialog(null, {
+        message: '이미지를 바로 만들지 못했어요. 인쇄로 저장하거나 잠시 뒤 다시 시도해 주세요.',
+      });
+      return { ok: false, reason: 'failed' };
+    }
   }
 
   if (isIosLike()) {
@@ -187,25 +194,19 @@ export function canShareImage(): boolean {
   }
 }
 
+/**
+ * 휴대폰에서는 'PNG 저장'을 공유 시트(사진함 저장) 흐름으로 쓸지 결정한다.
+ * 웹은 사진함에 직접 쓸 수 없어서, 공유 시트의 '이미지 저장'을 거쳐 사진 앱에 넣는다.
+ */
+export function isGalleryShareAvailable(): boolean {
+  return isMobileDevice() && canShareImage();
+}
+
 export type ShareResult = 'shared' | 'cancelled' | 'failed' | 'unsupported';
 
-export async function shareCardImage(
-  cardEl: HTMLElement,
-  result: TestResult,
-): Promise<ShareResult> {
+async function sharePngFile(png: CardPng, result: TestResult): Promise<ShareResult> {
   if (!canShareImage()) return 'unsupported';
   const type = getType(result.typeCode);
-  let png: CardPng;
-  try {
-    png = await generateCardPng(cardEl, result);
-  } catch (error) {
-    console.error('공유용 카드 이미지 생성 실패', error);
-    showImageFallbackDialog(null, {
-      message: '공유할 이미지를 만들지 못했어요. 인쇄로 저장하거나 잠시 뒤 다시 시도해 주세요.',
-    });
-    return 'failed';
-  }
-
   try {
     const file = new File([dataUrlToBlob(png.dataUrl)], png.fileName, { type: 'image/png' });
     if (!navigator.canShare({ files: [file] })) return 'unsupported';
@@ -220,6 +221,65 @@ export async function shareCardImage(
     console.error('공유 실패', error);
     return 'failed';
   }
+}
+
+export async function shareCardImage(
+  cardEl: HTMLElement,
+  result: TestResult,
+  prebuilt?: CardPng,
+): Promise<ShareResult> {
+  if (!canShareImage()) return 'unsupported';
+  let png: CardPng | null = prebuilt ?? null;
+  if (!png) {
+    try {
+      png = await generateCardPng(cardEl, result);
+    } catch (error) {
+      console.error('공유용 카드 이미지 생성 실패', error);
+      showImageFallbackDialog(null, {
+        message: '공유할 이미지를 만들지 못했어요. 인쇄로 저장하거나 잠시 뒤 다시 시도해 주세요.',
+      });
+      return 'failed';
+    }
+  }
+  return sharePngFile(png, result);
+}
+
+export type SaveGalleryResult =
+  | { ok: true; png: CardPng }
+  | { ok: false; reason: 'cancelled' | 'unsupported' | 'failed'; png?: CardPng };
+
+/**
+ * 휴대폰 사진함 저장 흐름.
+ * PNG를 만든 뒤 공유 시트를 열어 '이미지 저장'을 고르게 한다.
+ * 미리 만들어 둔 PNG(prebuilt)가 있으면 사용자 탭 직후 바로 공유 시트를 열어 활성화 만료를 줄인다.
+ * 공유 시트를 열지 못하면 이미지를 길게 눌러 저장하거나 인쇄할 수 있는 대체 안내를 보여 준다.
+ */
+export async function saveCardToGallery(
+  cardEl: HTMLElement,
+  result: TestResult,
+  prebuilt?: CardPng,
+): Promise<SaveGalleryResult> {
+  if (!canShareImage()) return { ok: false, reason: 'unsupported' };
+  let png: CardPng | null = prebuilt ?? null;
+  if (!png) {
+    try {
+      png = await generateCardPng(cardEl, result);
+    } catch (error) {
+      console.error('카드 PNG 생성 실패', error);
+      showImageFallbackDialog(null, {
+        message: '이미지를 바로 만들지 못했어요. 인쇄로 저장하거나 잠시 뒤 다시 시도해 주세요.',
+      });
+      return { ok: false, reason: 'failed' };
+    }
+  }
+  const outcome = await sharePngFile(png, result);
+  if (outcome === 'shared') return { ok: true, png };
+  if (outcome === 'cancelled') return { ok: false, reason: 'cancelled', png };
+  if (outcome === 'unsupported') return { ok: false, reason: 'unsupported', png };
+  showImageFallbackDialog(png.dataUrl, {
+    message: '공유 시트를 열지 못했어요. 이미지를 길게 눌러 저장하거나 인쇄로 저장해 주세요.',
+  });
+  return { ok: false, reason: 'failed', png };
 }
 
 /** 텍스트 요약을 클립보드에 복사한다. 클립보드가 막힌 환경에서는 직접 복사 대화상자를 연다. */

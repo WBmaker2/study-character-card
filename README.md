@@ -11,7 +11,7 @@
 - 학급 파일럿·Think-aloud 운영 키트: [`docs/PILOT-GUIDE.md`](docs/PILOT-GUIDE.md)
 - 업데이트 내역: [`docs/UPDATELOG.md`](docs/UPDATELOG.md)
 
-## 핵심 기능 (v1.2.0)
+## 핵심 기능 (v1.2.1)
 
 | 영역 | 내용 |
 | --- | --- |
@@ -23,7 +23,7 @@
 | 오늘 해볼 실험 → 돌아보기 | 실험 노트에 저장 → 3일 뒤 홈 리마인더 → 한 줄 회고와 `해냈어요` / `조금 더 해볼래요`(2일 연기) / 삭제. **캘린더에 추가(.ics)** 로 돌아보기 일정을 기기 캘린더에 넣기 |
 | 카드 옮기기 | **QR로 옮기기**: 유형·점수·날짜·테마·말투(선택 시 별명)를 `scc1.` 코드로 압축한 링크와 QR 생성 → 다른 기기에서 `#/result?d=...`로 같은 카드 열기(서버 저장 없음, 별명 포함 여부 선택) |
 | 지난 결과 | 최근 5개 저장(유형 코드·세 축 점수·날짜만), 이전 결과와 3축 비교, 최근 결과 2개 이상이면 **세 축 변화 그래프**, 개별 삭제, 이전 버전 결과 안내 |
-| 카드 꾸미기·저장 | 별명(선택, 최대 8자, 이모지·줄바꿈 불가, HTML은 텍스트로만 렌더), 카드 테마 3종(기본/노을/숲), 날짜 표시 선택. PNG 저장(`study-character_{TYPE}_{YYYYMMDD}.png`, 720px 폭 2배 해상도), A4 인쇄, 텍스트 요약 복사, Web Share API 지원 시 이미지 공유 |
+| 카드 꾸미기·저장 | 별명(선택, 최대 8자, 이모지·줄바꿈 불가, HTML은 텍스트로만 렌더), 카드 테마 3종(기본/노을/숲), 날짜 표시 선택. **모바일(휴대폰·태블릿)에서는 `PNG 저장` 버튼이 `사진함에 저장`으로 바뀌어 공유 시트를 열고, 공유 시트의 ‘이미지 저장’을 고르면 사진 앱(사진함)에 저장**돼요(모바일에서는 중복되는 `이미지 공유` 버튼을 숨김). 결과 화면이 안정되면 공유용 PNG를 미리 만들어 두어 탭 직후 바로 공유 시트가 열림. 구형 iPhone·공유 시트 미지원은 길게 눌러 저장 안내로 대체. 데스크톱은 PNG 다운로드(`study-character_{TYPE}_{YYYYMMDD}.png`, 720px 폭 2배 해상도)와 Web Share 지원 시 `이미지 공유`. A4 인쇄, 텍스트 요약 복사 |
 | 시험 기간 루틴 | `#/exam-routine` — 유형별 3단계(시험 3일 전·하루 전·당일) × 3개 선택형 체크리스트, 유형 선택(`?type=CODE`), 체크는 화면에서만, A4 1장 인쇄(PDF)·앱 QR 푸터. 홈·결과 화면에서 연결 |
 | 학급 분포 | 손들기 빠른 집계(+/−·숫자 입력), 이어서 하기, 3명 이상 최대잔여법 퍼센트(합 100), 축별 분포, 토론 질문 2개, 학급 인원 수정, 초기화 2차 확인. **방금 집계 되돌리기**(최대 20단계), **예시 분포로 미리보기(18명)**, **분포 스냅샷 보관함**(최대 10개, 불러오기·삭제), **분포 백업/복원(JSON)**, **이번 주 우리 반 환경 실험**(7일 주기 저장·회고·일주일 연기, 홈·칠판 모드 표시), **인쇄물·포스터 앱 QR**(`public/app-qr.svg`) |
 | 교사 수업 패키지 | 수업 가이드(30초 안내·익명 손들기 팁·20~30분/40분 흐름·대화 문장), **수업 타이머**(흐름별 단계 카운트다운·일시정지·다음 단계·자동 진행), 칠판 모드, 분포 편집 잠금, 인쇄 자료 4종(포스터·토론 활동지·환경 실험 카드·가정 안내문) + 시험 기간 루틴 카드 |
@@ -64,7 +64,7 @@ npm run check          # Biome 검사 → 콘텐츠 검증 → 타입 검사 →
 npm run lint           # Biome 린트·포맷 검사
 npm run format         # Biome 포맷 자동 수정
 npm run test:unit      # Vitest 단위 테스트 (15개 파일, 151개)
-npm run test:e2e       # Playwright E2E 27개 (pretest:e2e에서 빌드 자동 실행)
+npm run test:e2e       # Playwright E2E 30개 (pretest:e2e에서 빌드 자동 실행)
 npm run test:visual    # 스크린샷 시각 회귀 3개 (VISUAL=1, 로컬 기준 이미지와 비교)
 npm run lighthouse     # Lighthouse CI (로컬 실행 시 Chrome 필요, CI에서 자동 실행)
 npm run validate:content
@@ -76,7 +76,7 @@ npm run qr             # public/app-qr.svg(앱 QR)만 다시 생성 (운영 주�
 - E2E를 처음 실행할 때는 Playwright 브라우저를 한 번 설치해야 합니다: `npx playwright install chromium`
 - E2E는 빌드 결과물(`vite preview`, 127.0.0.1:4173)을 대상으로 합니다.
 - 단위 테스트는 채점·콘텐츠 검증(기본/중·고등/쉬운 말/맞춤 적용)·분포·비교·실험 노트·저장소(진행 초안·실행 취소·스냅샷·환경 실험·백업·맞춤 문항·실시간 세션)·변화 그래프·캘린더 `.ics`·공유 코드·실시간 RPC 클라이언트·시험 루틴·수업 타이머·i18n을 다룹니다.
-- E2E는 핵심 흐름, 이전/답 변경, 꾸미기, 말투·실험 노트·캘린더·홈 리마인더, 비교·변화 그래프·이전 버전·삭제, PNG 저장, 요약 복사·인쇄 스타일, 학급 집계·인원 수정·초기화·예시 분포·되돌리기·스냅샷·백업/복원·환경 실험, 새로고침(진행 초안)·오프라인 유지, 수업 가이드·타이머·칠판 모드·편집 잠금·인쇄 자료, 문항 읽어주기·쉬운 말 문항, QR 결과 전달·잘못된 코드, 시험 기간 루틴·인쇄(PDF 1장), 학급 맞춤 문항 적용·복원, 실시간 미설정 안내·참여 화면, PDF 쪽수(결과 카드·포스터·활동지·환경 실험 카드·가정 안내문·시험 루틴 각 1장), 키보드 완주·모션 줄이기, 설정·데이터 초기화, axe 자동 접근성 검사를 확인합니다.
+- E2E는 핵심 흐름, 이전/답 변경, 꾸미기, 모바일 사진함 저장(iPhone·Android 공유 시트 호출·취소·실패 대체·구형 iPhone), 말투·실험 노트·캘린더·홈 리마인더, 비교·변화 그래프·이전 버전·삭제, PNG 저장, 요약 복사·인쇄 스타일, 학급 집계·인원 수정·초기화·예시 분포·되돌리기·스냅샷·백업/복원·환경 실험, 새로고침(진행 초안)·오프라인 유지, 수업 가이드·타이머·칠판 모드·편집 잠금·인쇄 자료, 문항 읽어주기·쉬운 말 문항, QR 결과 전달·잘못된 코드, 시험 기간 루틴·인쇄(PDF 1장), 학급 맞춤 문항 적용·복원, 실시간 미설정 안내·참여 화면, PDF 쪽수(결과 카드·포스터·활동지·환경 실험 카드·가정 안내문·시험 루틴 각 1장), 키보드 완주·모션 줄이기, 설정·데이터 초기화, axe 자동 접근성 검사를 확인합니다.
 - 시각 회귀(`npm run test:visual`)는 macOS Chromium 기준 이미지(`tests/e2e/visual.spec.ts-snapshots/`)를 사용합니다. OS별 폰트 렌더링 차이 때문에 `VISUAL=1`일 때만 실행하고, 일반 `npm run test:e2e`와 CI에서는 건너뜁니다. 기준 이미지 갱신: `npm run test:visual -- --update-snapshots`
 - Lighthouse CI는 접근성·모범 사례·SEO 0.9 이상을 오류로, 성능 0.85 이상을 경고로 검사합니다.
 
@@ -211,7 +211,7 @@ npm run qr             # public/app-qr.svg(앱 QR)만 다시 생성 (운영 주�
 │   ├── unit/                    # 15개 파일 (scoring, content, distribution, storage, experiments,
 │   │                            # comparison, test-progress, class-records, trend, calendar,
 │   │                            # share-code, live-room, exam-routine, lesson-timer, i18n)
-│   └── e2e/{character-card.spec.ts,v1-2.spec.ts,visual.spec.ts}
+│   └── e2e/{character-card.spec.ts,v1-2.spec.ts,mobile-save.spec.ts,visual.spec.ts}
 └── docs/
     ├── design/study-character-card.md
     ├── implementation-plan-2026-12-24.md
@@ -254,7 +254,7 @@ npm run qr             # public/app-qr.svg(앱 QR)만 다시 생성 (운영 주�
 `.github/workflows/deploy.yml`이 `main` 브랜치 푸시 시 GitHub Pages로 배포합니다. 배포 주소: <https://wbmaker2.github.io/study-character-card/>
 
 - `build` 작업: Biome 검사 → 콘텐츠 검증 → 타입 검사 → 단위 테스트 → `BASE_PATH=/${{ github.event.repository.name }}/` 빌드 → 번들/CSP/PWA/QR 산출물 점검
-- `e2e` 작업: Playwright Chromium 설치 후 `npm run test:e2e` (27개 시나리오, 시각 회귀 3개는 기본 건너뜀)
+- `e2e` 작업: Playwright Chromium 설치 후 `npm run test:e2e` (30개 시나리오, 시각 회귀 3개는 기본 건너뜀)
 - `lighthouse` 작업: Chromium 설치 → 빌드 → Lighthouse CI
 - `deploy` 작업: `build`·`e2e`·`lighthouse`가 모두 통과해야 배포
 - `BASE_PATH` 하위 경로 빌드를 지원하며, 로컬 확인: `BASE_PATH=/저장소이름/ npm run build && BASE_PATH=/저장소이름/ npm run check:bundle`
@@ -262,7 +262,7 @@ npm run qr             # public/app-qr.svg(앱 QR)만 다시 생성 (운영 주�
 
 ### 배포 후 수동 확인
 
-- `docs/QA-CHECKLIST.md`의 수동 실기기 점검(특히 iOS Safari PNG 저장·공유, `.ics` 캘린더 추가, QR 스캔으로 다른 기기에서 카드 열기, 인쇄물 QR 인식, 학교 태블릿, 인쇄 미리보기, 업데이트 배너, 학교 네트워크 접속, 실시간 방 설정 빌드의 다중 기기 참여)을 확인합니다.
+- `docs/QA-CHECKLIST.md`의 수동 실기기 점검(특히 iPhone·Android 실제 기기에서 `사진함에 저장` → 공유 시트의 ‘이미지 저장’으로 사진 앱 저장 확인, `.ics` 캘린더 추가, QR 스캔으로 다른 기기에서 카드 열기, 인쇄물 QR 인식, 학교 태블릿, 인쇄 미리보기, 업데이트 배너, 학교 네트워크 접속, 실시간 방 설정 빌드의 다중 기기 참여)을 확인합니다.
 - vibehong.shop 아카이브 등록은 관리자 계정이 필요해 자동 배포 범위에 넣지 않았습니다. 이미지가 바뀌면 `npm run icons`로 `og-image.png`·아이콘·`app-qr.svg`를 다시 생성합니다(운영 주소가 바뀌면 `scripts/generate-qr.mjs`의 `APP_URL` 수정).
 
 ## 라이선스

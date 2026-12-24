@@ -18,7 +18,7 @@ import {
   type Tone,
 } from '../domain/types';
 import { createLiveRoomClient, getLiveRoomAvailability } from '../realtime/room';
-import { announce, escapeHtml, formatDateKo, query } from './dom';
+import { announce, escapeHtml, formatDateKo, isIosLike, isMobileDevice, query } from './dom';
 import { icon } from './icons';
 import {
   announceResult,
@@ -28,7 +28,16 @@ import {
   renderCardFace,
   setupCardFit,
 } from './result-card';
-import { canShareImage, copyTextSummary, saveCardPng, shareCardImage } from './share';
+import {
+  type CardPng,
+  canShareImage,
+  copyTextSummary,
+  generateCardPng,
+  isGalleryShareAvailable,
+  saveCardPng,
+  saveCardToGallery,
+  shareCardImage,
+} from './share';
 import { openResultShareDialog } from './share-qr-dialog';
 import { toast } from './toast';
 
@@ -228,6 +237,14 @@ function renderResultView(
   const initialCopy = getTypeCopy(type, tone);
 
   const shareSupported = canShareImage();
+  // 휴대폰에서는 'PNG 저장' 대신 공유 시트를 열어 사진함(사진 앱)에 저장하는 흐름을 쓴다.
+  const gallerySave = isGalleryShareAvailable();
+  const saveButtonLabel = gallerySave ? '사진함에 저장' : 'PNG 저장';
+  const saveModeHelp = gallerySave
+    ? '공유 시트에서 <strong>이미지 저장</strong>을 고르면 사진 앱에 저장돼요.'
+    : isMobileDevice() && isIosLike()
+      ? '저장을 누르면 이미지가 열려요. 이미지를 길게 눌러 사진에 저장할 수 있어요.'
+      : '';
   const themeOptions = CARD_THEMES.map((item) => {
     const [bg, ink] = THEME_SWATCHES[item];
     const checked = item === theme;
@@ -319,8 +336,8 @@ function renderResultView(
           <section class="panel">
             <h2 class="panel-title">${icon('download')}<span>저장하고 나누기</span></h2>
             <div class="action-grid">
-              <button class="btn btn-primary" id="save-png" type="button" data-testid="save-png">
-                <span class="btn-icon">${icon('download')}</span><span class="btn-label">PNG 저장</span>
+              <button class="btn btn-primary" id="save-png" type="button" data-testid="save-png" data-mode="${gallerySave ? 'gallery' : 'file'}"${saveModeHelp ? ' aria-describedby="save-mode-help"' : ''}>
+                <span class="btn-icon">${icon(gallerySave ? 'image' : 'download')}</span><span class="btn-label">${saveButtonLabel}</span>
               </button>
               <button class="btn btn-secondary" id="print-card" type="button" data-testid="print-card">
                 <span class="btn-icon">${icon('printer')}</span><span class="btn-label">인쇄(PDF)</span>
@@ -329,7 +346,7 @@ function renderResultView(
                 <span class="btn-icon">${icon('copy')}</span><span class="btn-label">요약 복사</span>
               </button>
               ${
-                shareSupported
+                shareSupported && !gallerySave
                   ? `<button class="btn btn-secondary" id="share-card" type="button" data-testid="share-card">
                       <span class="btn-icon">${icon('share')}</span><span class="btn-label">이미지 공유</span>
                     </button>`
@@ -339,6 +356,7 @@ function renderResultView(
                 <span class="btn-icon">${icon('qr')}</span><span class="btn-label">QR로 옮기기</span>
               </button>
             </div>
+            ${saveModeHelp ? `<p class="panel-help save-mode-help" id="save-mode-help" data-testid="save-mode-help">${saveModeHelp}</p>` : ''}
             <a class="btn btn-ghost btn-block" id="retake-btn" href="#/test" data-testid="retake">
               ${icon('refresh')}<span>다시 하기</span>
             </a>
@@ -412,6 +430,68 @@ function renderResultView(
   applyCardDate(cardEl, result.answeredAt, showDate);
   let stopFit = setupCardFit(fitEl, scalerEl, scaleEl, cardEl);
 
+  // --- 휴대폰 사진함 저장(공유 시트)용 PNG 미리 만들기 ---
+  // 탭한 뒤 PNG를 만들면 사용자 활성화가 만료될 수 있어, 결과 화면이 안정된 뒤 미리 만들어 둔다.
+  let galleryPng: CardPng | null = null;
+  let galleryPngKey = '';
+  let galleryPrewarmBusy = false;
+  let galleryPrewarmTimer: number | null = null;
+  const galleryKey = (): string =>
+    [
+      result.typeCode,
+      result.answeredAt,
+      theme,
+      tone,
+      nickname,
+      showDate ? '1' : '0',
+      store.get().settings.fontSize,
+    ].join('|');
+  const cancelGalleryPrewarm = () => {
+    if (galleryPrewarmTimer !== null) {
+      window.clearTimeout(galleryPrewarmTimer);
+      galleryPrewarmTimer = null;
+    }
+  };
+  const scheduleGalleryPrewarm = (delay = 800) => {
+    if (!gallerySave) return;
+    if (galleryPng && galleryPngKey === galleryKey()) return;
+    cancelGalleryPrewarm();
+    galleryPrewarmTimer = window.setTimeout(() => {
+      galleryPrewarmTimer = null;
+      if (!gallerySave || !cardEl.isConnected) return;
+      if (galleryPrewarmBusy) {
+        scheduleGalleryPrewarm(500);
+        return;
+      }
+      const keyAtStart = galleryKey();
+      if (galleryPng && galleryPngKey === keyAtStart) return;
+      galleryPrewarmBusy = true;
+      generateCardPng(cardEl, result)
+        .then((png) => {
+          galleryPrewarmBusy = false;
+          if (!cardEl.isConnected) return;
+          if (galleryKey() === keyAtStart) {
+            galleryPng = png;
+            galleryPngKey = keyAtStart;
+          } else {
+            syncGalleryPrewarm();
+          }
+        })
+        .catch(() => {
+          galleryPrewarmBusy = false;
+        });
+    }, delay);
+  };
+  function syncGalleryPrewarm(): void {
+    if (!gallerySave) return;
+    if (galleryPngKey !== galleryKey()) {
+      galleryPng = null;
+      galleryPngKey = '';
+    }
+    scheduleGalleryPrewarm();
+  }
+  scheduleGalleryPrewarm();
+
   // 설명 말투가 바뀌면 카드 내용이 여러 곳 바뀌므로 카드 DOM을 다시 그리고 높이를 다시 맞춘다.
   const refreshCardFace = () => {
     stopFit();
@@ -420,6 +500,7 @@ function renderResultView(
     applyCardNickname(cardEl, nickname);
     applyCardDate(cardEl, result.answeredAt, showDate);
     stopFit = setupCardFit(fitEl, scalerEl, scaleEl, cardEl);
+    syncGalleryPrewarm();
   };
 
   // --- 오늘 해볼 실험 저장 패널 ---
@@ -498,6 +579,7 @@ function renderResultView(
     setNicknameError(null);
     nickname = checked.value;
     applyCardNickname(cardEl, nickname);
+    syncGalleryPrewarm();
     if (persist) {
       try {
         // 별명은 textContent로만 렌더하고, 저장 시에도 같은 검사를 거친다.
@@ -550,6 +632,7 @@ function renderResultView(
       } catch {
         // 무시
       }
+      syncGalleryPrewarm();
     });
   });
 
@@ -576,17 +659,19 @@ function renderResultView(
     });
   });
 
-  // 설정 대화상자에서 말투를 바꾼 경우에도 카드와 실험 패널을 바로 맞춘다.
+  // 설정 대화상자에서 말투·글자 크기를 바꾼 경우에도 카드와 실험 패널을 바로 맞춘다.
   const stopSettingsSync = store.subscribe(() => {
     const nextTone = store.get().settings.tone;
-    if (nextTone === tone) return;
-    tone = nextTone;
-    resultPageEl.dataset.tone = tone;
-    toneInputs.forEach((input) => {
-      input.checked = input.value === tone;
-    });
-    refreshCardFace();
-    syncExperimentPanel();
+    if (nextTone !== tone) {
+      tone = nextTone;
+      resultPageEl.dataset.tone = tone;
+      toneInputs.forEach((input) => {
+        input.checked = input.value === tone;
+      });
+      refreshCardFace();
+      syncExperimentPanel();
+    }
+    syncGalleryPrewarm();
   });
 
   // --- 날짜 표시 ---
@@ -594,18 +679,68 @@ function renderResultView(
   dateCheckbox.addEventListener('change', () => {
     showDate = dateCheckbox.checked;
     applyCardDate(cardEl, result.answeredAt, showDate);
+    syncGalleryPrewarm();
   });
 
   // --- 저장/인쇄/복사/공유 ---
   const saveBtn = query<HTMLButtonElement>(root, '#save-png');
   const saveLabel = saveBtn.querySelector<HTMLElement>('.btn-label');
+  const baseSaveLabel = saveButtonLabel;
+  const usablePrewarm = (): CardPng | undefined => {
+    if (!galleryPng || galleryPngKey !== galleryKey()) return undefined;
+    // 한 번 쓴 미리 생성 이미지는 다시 쓰지 않는다. (변경 시 syncGalleryPrewarm이 다시 만든다)
+    const png = galleryPng;
+    galleryPng = null;
+    galleryPngKey = '';
+    return png;
+  };
   saveBtn.addEventListener('click', async () => {
     if (saveBusy) return;
     saveBusy = true;
     saveBtn.setAttribute('aria-busy', 'true');
-    if (saveLabel) saveLabel.textContent = '저장 중…';
-    announce('카드 이미지를 만드는 중이에요.');
     try {
+      if (gallerySave) {
+        const prebuilt = usablePrewarm();
+        if (saveLabel) {
+          saveLabel.textContent = prebuilt ? '공유 시트 여는 중…' : '이미지 준비 중…';
+        }
+        if (!prebuilt) announce('카드 이미지를 만드는 중이에요.');
+        const outcome = await saveCardToGallery(cardEl, result, prebuilt);
+        if (outcome.ok) {
+          galleryPng = outcome.png;
+          galleryPngKey = galleryKey();
+          toast(
+            '공유 시트로 카드를 보냈어요. ‘이미지 저장’을 골랐다면 사진함에 저장됐어요.',
+            'success',
+          );
+          announce(
+            '카드를 공유 시트로 보냈어요. 공유 시트에서 이미지 저장을 골랐다면 사진함에 저장됐어요.',
+          );
+        } else if (outcome.reason === 'cancelled') {
+          if (outcome.png) {
+            galleryPng = outcome.png;
+            galleryPngKey = galleryKey();
+          }
+          toast('사진함 저장을 취소했어요.', 'info');
+          announce('사진함 저장을 취소했어요.');
+        } else if (outcome.reason === 'unsupported') {
+          // 공유 시트를 쓸 수 없는 환경이면 기존 PNG 저장(다운로드·iOS 안내)으로 대체한다.
+          if (saveLabel) saveLabel.textContent = '저장 중…';
+          const saved = await saveCardPng(cardEl, result, prebuilt);
+          if (saved.ok) {
+            toast('PNG 이미지를 저장했어요. 다운로드 폴더를 확인해 주세요.', 'success');
+            announce('PNG 이미지를 저장했어요.');
+          }
+        } else {
+          announce(
+            '공유 시트를 열지 못했어요. 안내에 따라 이미지를 길게 눌러 저장하거나 인쇄해 주세요.',
+          );
+        }
+        syncGalleryPrewarm();
+        return;
+      }
+      if (saveLabel) saveLabel.textContent = '저장 중…';
+      announce('카드 이미지를 만드는 중이에요.');
       const saved = await saveCardPng(cardEl, result);
       if (saved.ok) {
         toast('PNG 이미지를 저장했어요. 다운로드 폴더를 확인해 주세요.', 'success');
@@ -614,7 +749,7 @@ function renderResultView(
     } finally {
       saveBusy = false;
       saveBtn.removeAttribute('aria-busy');
-      if (saveLabel) saveLabel.textContent = 'PNG 저장';
+      if (saveLabel) saveLabel.textContent = baseSaveLabel;
     }
   });
 
@@ -819,6 +954,7 @@ function renderResultView(
   announceResult(result, nickname);
 
   return () => {
+    cancelGalleryPrewarm();
     stopFit();
     stopClassSync?.();
     stopSettingsSync();

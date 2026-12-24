@@ -1,6 +1,6 @@
 {
   "name": "study-character-card",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "type": "module",
   "description": "9문항으로 나의 공부 습관 캐릭터 카드를 만들고, 우리 반 친구들의 유형 분포를 함께 보는 학습 성향 테스트",
