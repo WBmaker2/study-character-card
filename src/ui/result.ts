@@ -143,7 +143,7 @@ function comparisonPanelHtml(comparison: ResultComparison): string {
     <p class="compare-types">
       ${
         sameType
-          ? `<span>지난번에도 <strong>${escapeHtml(comparison.previousTypeName)} (${escapeHtml(comparison.previousTypeCode)})</strong>이었어요.</span>`
+          ? `<span>지난번과 같은 유형이에요. <strong>${escapeHtml(comparison.previousTypeName)} (${escapeHtml(comparison.previousTypeCode)})</strong></span>`
           : `<span class="compare-type-before">${escapeHtml(comparison.previousTypeName)} (${escapeHtml(comparison.previousTypeCode)})</span>
              <span class="compare-arrow" aria-hidden="true">${icon('arrowRight')}</span>
              <strong class="compare-type-after">${escapeHtml(comparison.currentTypeName)} (${escapeHtml(comparison.currentTypeCode)})</strong>`

@@ -8,7 +8,8 @@ import { toast } from './toast';
 
 function typeLabel(entry: ExperimentEntry): string {
   const type = getTypeOrNull(entry.typeCode);
-  return type ? `${entry.typeCode} ${type.name}` : entry.typeCode;
+  // 유형 코드는 앞의 칩에 이미 보여 주므로 이름만 돌려준다.
+  return type ? type.name : entry.typeCode;
 }
 
 function activeCardHtml(entry: ExperimentEntry, now: number): string {
