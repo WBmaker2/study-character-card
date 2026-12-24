@@ -26,3 +26,4 @@
   - 품질 자동화로 Biome 린트·포맷 검사, 인쇄 자료 5종 PDF 쪽수 검사, Lighthouse CI(접근성·모범 사례·SEO 0.9 이상, 성능 0.85 경고)를 CI에 넣고 버전을 1.1.0으로 올렸습니다.
   - 단위 테스트 89개, E2E 16개, `docs/QA-CHECKLIST.md`, `docs/PILOT-GUIDE.md`, README를 최신 내용으로 정리했습니다. 실제 기기·스크린리더·학급 파일럿 확인은 문서의 체크리스트로 남겨 두었습니다.
   - GitHub Actions(`build`·`e2e`·`lighthouse`)를 통과한 뒤 https://wbmaker2.github.io/study-character-card/ 에 다시 배포했습니다.
+  - 배포 후 다듬기: 비교 패널의 “지난번과 같은 유형이에요” 문구를 자연스럽게 고치고, 실험 노트 카드에서 유형 코드가 두 번 보이던 표기를 정리했습니다. 홈 실험 노트 버튼의 접근성 이름도 화면 글자와 맞췄습니다.
