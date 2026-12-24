@@ -38,7 +38,7 @@ export function openSettingsDialog(callbacks: SettingsDialogCallbacks): void {
   const osReducedMotion =
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const version = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '1.1.0';
+  const version = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '1.2.0';
 
   const toneOptions = TONES.map(
     (tone) => `<label class="segmented-option">
@@ -95,6 +95,17 @@ export function openSettingsDialog(callbacks: SettingsDialogCallbacks): void {
         <div class="segmented tone-segmented" role="radiogroup" aria-label="설명 말투">${toneOptions}</div>
         <p class="switch-help">결과 카드의 설명·팁·실험 문구가 선택한 말투로 바뀌어요.</p>
       </fieldset>
+
+      <label class="switch-row" for="setting-easy-read">
+        <span class="switch-text">
+          <span class="switch-label">쉬운 말 문항</span>
+          <span class="switch-help">문항을 더 짧고 쉬운 말로 보여 줘요. 채점과 결과는 같아요.</span>
+        </span>
+        <span class="switch-control">
+          <input type="checkbox" id="setting-easy-read" data-testid="setting-easy-read" ${settings.easyRead ? 'checked' : ''} />
+          <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+        </span>
+      </label>
     </section>
 
     <section class="settings-section" aria-labelledby="settings-pwa-title">
@@ -117,7 +128,7 @@ export function openSettingsDialog(callbacks: SettingsDialogCallbacks): void {
 
     <section class="settings-section settings-section--danger" aria-labelledby="settings-data-title">
       <h3 class="settings-section-title" id="settings-data-title">${icon('trash')}<span>데이터 초기화</span></h3>
-      <p class="settings-copy">지난 결과, 실험 노트, 학급 분포, 별명, 설정을 이 기기에서 모두 지워요. 되돌릴 수 없어요.</p>
+      <p class="settings-copy">지난 결과, 실험 노트, 학급 분포·스냅샷·환경 실험, 학급 맞춤 문항, 별명, 설정을 이 기기에서 모두 지워요. 되돌릴 수 없어요.</p>
       <button type="button" class="btn btn-danger-ghost btn-block" id="reset-all-data" data-testid="reset-all-data">${icon('trash')}<span>이 기기의 데이터 모두 지우기</span></button>
     </section>
 
@@ -178,6 +189,17 @@ export function openSettingsDialog(callbacks: SettingsDialogCallbacks): void {
       store.updateSettings({ fontSize: value });
       callbacks.onSettingsChanged();
     });
+  });
+
+  const easyReadInput = query<HTMLInputElement>(dialog, '#setting-easy-read');
+  easyReadInput.addEventListener('change', () => {
+    store.updateSettings({ easyRead: easyReadInput.checked });
+    callbacks.onSettingsChanged();
+    announce(
+      easyReadInput.checked
+        ? '쉬운 말 문항을 켰어요. 테스트 문항이 더 쉬운 말로 보여요.'
+        : '쉬운 말 문항을 껐어요. 기본 문항으로 보여요.',
+    );
   });
 
   const toneInputs = Array.from(

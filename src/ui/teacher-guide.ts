@@ -7,6 +7,7 @@ import {
 } from '../data/teacher-content';
 import { escapeHtml, query } from './dom';
 import { icon } from './icons';
+import { openLessonTimerDialog } from './lesson-timer';
 
 export interface TeacherGuideCallbacks {
   onOpenPrintMaterials: () => void;
@@ -31,8 +32,11 @@ export function openTeacherGuideDialog(callbacks: TeacherGuideCallbacks): void {
   const flows = LESSON_FLOWS.map(
     (flow) => `<article class="lesson-flow" data-testid="lesson-flow-${flow.id}">
       <header class="lesson-flow-head">
-        <h4>${escapeHtml(flow.label)}</h4>
-        <span class="lesson-flow-total">${escapeHtml(flow.total)}</span>
+        <div class="lesson-flow-heading">
+          <h4>${escapeHtml(flow.label)}</h4>
+          <span class="lesson-flow-total">${escapeHtml(flow.total)}</span>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm lesson-flow-timer-btn" data-timer-flow="${flow.id}" data-testid="timer-flow-${flow.id}" aria-label="${escapeHtml(flow.label)} 수업 타이머 시작">${icon('timer')}<span>타이머</span></button>
       </header>
       <p class="lesson-flow-summary">${escapeHtml(flow.summary)}</p>
       <ol class="lesson-steps">
@@ -59,7 +63,7 @@ export function openTeacherGuideDialog(callbacks: TeacherGuideCallbacks): void {
       </div>
       <button type="button" class="icon-close-btn" data-action="close" aria-label="수업 가이드 닫기">${icon('x')}</button>
     </div>
-    <p class="modal-message">처음 진행하신다면 30초 안내만 먼저 읽어 보세요. 준비물 없이 20~30분 수업을 바로 시작할 수 있어요.</p>
+    <p class="modal-message">처음 진행하신다면 30초 안내만 먼저 읽어 보세요. 준비물 없이 20~30분 수업을 바로 시작할 수 있어요. 수업 흐름 옆의 <strong>타이머</strong> 버튼으로 단계별 남은 시간을 띄워 둘 수 있어요.</p>
 
     <section class="guide-section" aria-labelledby="guide-quick-title">
       <h3 class="guide-section-title" id="guide-quick-title">${icon('compass')}<span>30초 안내</span></h3>
@@ -110,6 +114,13 @@ export function openTeacherGuideDialog(callbacks: TeacherGuideCallbacks): void {
       return;
     }
     if (!(target instanceof Element)) return;
+    const timerEl = target.closest<HTMLElement>('[data-timer-flow]');
+    if (timerEl) {
+      const flow = timerEl.dataset.timerFlow === 'full' ? 'full' : 'short';
+      close();
+      openLessonTimerDialog(flow);
+      return;
+    }
     const actionEl = target.closest<HTMLElement>('[data-action]');
     if (!actionEl) return;
     const action = actionEl.dataset.action;

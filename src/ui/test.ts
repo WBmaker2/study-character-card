@@ -3,6 +3,7 @@ import { store } from '../app/store';
 import { contentPack } from '../domain/content';
 import { scoreTest, type TestAnswers } from '../domain/scoring';
 import { ANSWER_OPTIONS, type AnswerValue, type QuestionId } from '../domain/types';
+import { questionTextFor } from '../i18n';
 import { openConfirmDialog } from './dialogs';
 import { announce, escapeHtml, prefersReducedMotion, query, queryAll } from './dom';
 import { icon } from './icons';
@@ -16,6 +17,14 @@ export function renderTest(root: HTMLElement): () => void {
   const answers: TestAnswers = {};
 
   let index = 0;
+  // 새로고침·탭 복귀에 대비해 이 탭에서만 진행 중 답변을 sessionStorage에 잠시 둔다.
+  const draft = store.loadTestProgress();
+  let restoredDraft = false;
+  if (draft) {
+    Object.assign(answers, draft.answers);
+    index = draft.index;
+    restoredDraft = true;
+  }
   let timer: number | null = null;
   let arrowIntent = false;
   let awaitingExplicitNext = false;
@@ -72,6 +81,7 @@ export function renderTest(root: HTMLElement): () => void {
     clearTimer();
     try {
       const result = scoreTest(answers, contentPack);
+      store.clearTestProgress();
       store.addResult(result);
       store.setActiveResult(result, false);
       navigate('/result');
@@ -88,6 +98,7 @@ export function renderTest(root: HTMLElement): () => void {
     if (!current || answers[current.id] === undefined) return;
     if (index < total - 1) {
       index += 1;
+      store.saveTestProgress(answers, index);
       renderQuestion({ focus: true, announceChange: true });
     } else {
       finish();
@@ -118,6 +129,8 @@ export function renderTest(root: HTMLElement): () => void {
     const isLast = index === total - 1;
     const remaining = total - index - 1;
     const progress = ((index + 1) / total) * 100;
+    const easyRead = store.get().settings.easyRead;
+    const questionText = questionTextFor(question, { easyRead });
 
     const optionLabels = ANSWER_OPTIONS.map((option) => {
       const checked = selected === option.value;
@@ -144,6 +157,14 @@ export function renderTest(root: HTMLElement): () => void {
       <div class="progress-track" role="progressbar" aria-label="테스트 진행률" aria-valuemin="1" aria-valuemax="${total}" aria-valuenow="${index + 1}" aria-valuetext="${total}문항 중 ${index + 1}번째">
         <span class="progress-fill" id="progress-fill"></span>
       </div>
+      ${
+        restoredDraft && answeredCount() > 0
+          ? `<div class="test-restore-bar" data-testid="test-restore-bar" role="status">
+              ${icon('refresh')}<span>풀던 곳에서 이어서 하고 있어요.</span>
+              <button type="button" class="btn btn-ghost btn-sm" id="test-restart" data-testid="test-restart">처음부터 다시</button>
+            </div>`
+          : ''
+      }
 
       <form class="question-form" id="question-form" novalidate>
         ${
@@ -158,7 +179,7 @@ export function renderTest(root: HTMLElement): () => void {
         <fieldset class="question-fieldset" id="question-fieldset" tabindex="-1" aria-describedby="test-hint">
           <legend class="question-legend">
             <span class="question-num" aria-hidden="true">Q${index + 1}</span>
-            <span class="question-text">${escapeHtml(question.text)}</span>
+            <span class="question-text">${escapeHtml(questionText)}</span>
           </legend>
           <div class="options">${optionLabels}</div>
         </fieldset>
@@ -196,7 +217,7 @@ export function renderTest(root: HTMLElement): () => void {
         }
         try {
           window.speechSynthesis.cancel();
-          const utterance = new SpeechSynthesisUtterance(question.text);
+          const utterance = new SpeechSynthesisUtterance(questionText);
           utterance.lang = 'ko-KR';
           utterance.rate = 0.95;
           const finishSpeaking = () => {
@@ -250,6 +271,7 @@ export function renderTest(root: HTMLElement): () => void {
       if (!(target instanceof HTMLInputElement) || target.name !== 'study-answer') return;
       const value = Number(target.value) as AnswerValue;
       answers[question.id as QuestionId] = value;
+      store.saveTestProgress(answers, index);
 
       if (arrowIntent) {
         // 키보드 방향키로 답을 골랐다면 바로 넘기지 않고 '다음 문항' 버튼을 보여 준다.
@@ -266,28 +288,41 @@ export function renderTest(root: HTMLElement): () => void {
 
     nextBtn.addEventListener('click', () => goNext());
 
+    stage.querySelector<HTMLButtonElement>('#test-restart')?.addEventListener('click', () => {
+      clearTimer();
+      for (const key of Object.keys(answers) as QuestionId[]) delete answers[key];
+      index = 0;
+      restoredDraft = false;
+      store.clearTestProgress();
+      renderQuestion({ focus: true, announceChange: false });
+      announce('처음부터 다시 시작해요. 1번째 문항이에요.');
+    });
+
     backBtn.addEventListener('click', async () => {
       clearTimer();
       if (index > 0) {
         index -= 1;
+        store.saveTestProgress(answers, index);
         renderQuestion({ focus: true, announceChange: true });
         return;
       }
       if (answeredCount() === 0) {
+        store.clearTestProgress();
         navigate('/home');
         return;
       }
       const confirmed = await openConfirmDialog({
         title: '테스트를 그만할까요?',
-        message:
-          '지금까지 고른 답은 저장되지 않아요. 결과 카드를 만들려면 9문항을 모두 답해야 해요.',
+        message: '지금 나가면 풀던 답은 사라져요. 결과 카드를 만들려면 9문항을 모두 답해야 해요.',
         confirmLabel: '그만하기',
         cancelLabel: '계속하기',
         tone: 'danger',
         iconName: 'x',
       });
-      if (confirmed) navigate('/home');
-      else fieldset.focus({ preventScroll: true });
+      if (confirmed) {
+        store.clearTestProgress();
+        navigate('/home');
+      } else fieldset.focus({ preventScroll: true });
     });
 
     if (options.focus) {
@@ -304,8 +339,14 @@ export function renderTest(root: HTMLElement): () => void {
     }
   };
 
-  renderQuestion({ focus: true, announceChange: true });
-  announce('테스트를 시작해요. 1번째 문항이에요. 9문항 중 1번째이고, 8문항 남았어요.');
+  renderQuestion({ focus: true, announceChange: !restoredDraft });
+  if (restoredDraft) {
+    announce(
+      `풀던 ${index + 1}번째 문항부터 이어서 해요. 9문항 중 ${index + 1}번째이고, ${total - index - 1}문항 남았어요.`,
+    );
+  } else {
+    announce('테스트를 시작해요. 1번째 문항이에요. 9문항 중 1번째이고, 8문항 남았어요.');
+  }
 
   return () => {
     destroyed = true;

@@ -1,0 +1,263 @@
+/* ==========================================================================
+   버튼 · 입력 · 기본 요소
+   ========================================================================== */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 48px;
+  min-width: 48px;
+  padding: 0.65rem 1.05rem;
+  border: 1.5px solid var(--ink);
+  border-radius: 14px;
+  background: var(--sheet);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-weight: 800;
+  font-size: 0.9375rem;
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: 3px 3px 0 var(--ink);
+  transition:
+    transform 0.14s ease,
+    box-shadow 0.14s ease,
+    background-color 0.14s ease,
+    color 0.14s ease;
+}
+
+.btn:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 5px 5px 0 var(--ink);
+}
+
+.btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--ink);
+}
+
+.btn-primary {
+  background: var(--cobalt);
+  color: #fff;
+}
+
+.btn-primary:hover {
+  background: var(--cobalt-deep);
+}
+
+.btn-secondary {
+  background: var(--sheet);
+  color: var(--ink);
+}
+
+.btn-secondary:hover {
+  background: var(--yellow-soft);
+}
+
+.btn-yellow {
+  background: var(--yellow);
+  color: var(--ink);
+}
+
+.btn-yellow:hover {
+  background: #ffe07a;
+}
+
+.btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--ink);
+}
+
+.btn-ghost:hover {
+  background: rgba(28, 26, 21, 0.08);
+  border-color: var(--ink);
+  box-shadow: none;
+  transform: none;
+}
+
+.btn-ghost:active {
+  transform: translate(1px, 1px);
+  box-shadow: none;
+}
+
+.btn-danger {
+  background: var(--danger);
+  color: #fff;
+}
+
+.btn-danger:hover {
+  background: #96243a;
+}
+
+.btn-danger-ghost {
+  background: transparent;
+  color: var(--danger);
+  border-color: var(--danger);
+  box-shadow: none;
+}
+
+.btn-danger-ghost:hover {
+  background: var(--danger-soft);
+  box-shadow: 2px 2px 0 var(--danger);
+  transform: translate(-1px, -1px);
+}
+
+.btn-lg {
+  min-height: 56px;
+  padding: 0.85rem 1.35rem;
+  border-radius: 16px;
+  font-size: 1.0625rem;
+}
+
+.btn-sm {
+  min-height: 48px;
+  padding: 0.4rem 0.8rem;
+  font-size: 0.875rem;
+  border-radius: 12px;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.btn-sm:hover {
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+.btn-block {
+  display: flex;
+  width: 100%;
+}
+
+.btn[aria-busy="true"] {
+  cursor: progress;
+  opacity: 0.85;
+}
+
+.btn:disabled,
+.btn[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.btn .icon {
+  width: 19px;
+  height: 19px;
+}
+
+.btn-lg .icon {
+  width: 21px;
+  height: 21px;
+}
+
+.btn-icon {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* 다음 단계 버튼에 금빛 펄스 링 (모션 줄이기에서는 꺼짐) */
+.btn-pulse {
+  position: relative;
+}
+
+.btn-pulse::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border-radius: inherit;
+  border: 2px solid #e0a100;
+  pointer-events: none;
+  animation: pulse-ring 2.1s cubic-bezier(0.22, 0.61, 0.36, 1) infinite;
+}
+
+@keyframes pulse-ring {
+  0% {
+    transform: scale(1);
+    opacity: 0.85;
+  }
+  70% {
+    transform: scale(1.055);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.055);
+    opacity: 0;
+  }
+}
+
+.text-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1.5px solid var(--ink);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  font: 600 1rem var(--font-sans);
+  box-shadow: inset 2px 2px 0 rgba(28, 26, 21, 0.07);
+}
+
+.text-input::placeholder {
+  color: #6f6654;
+  opacity: 1;
+}
+
+.text-input:focus {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  border-color: var(--cobalt);
+}
+
+.text-input[aria-invalid="true"] {
+  border-color: var(--danger);
+  background: #fff6f6;
+}
+
+.field {
+  margin: 0 0 18px;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.field:last-child {
+  margin-bottom: 0;
+}
+
+.field-label {
+  display: block;
+  margin-bottom: 8px;
+  padding: 0;
+  font-weight: 800;
+  font-size: 0.9375rem;
+  color: var(--ink);
+}
+
+.field-optional {
+  margin-left: 4px;
+  font-weight: 600;
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
+}
+
+.field-help {
+  display: block;
+  margin: 7px 0 0;
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  color: var(--ink-soft);
+}
+
+.field-error {
+  margin: 7px 0 0;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--danger);
+}
+

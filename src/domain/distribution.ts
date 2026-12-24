@@ -35,6 +35,19 @@ export function createEmptyClassCounts(now: number = Date.now()): ClassCounts {
   return { counts: emptyTypeCounts(), total: 0, updatedAt: now };
 }
 
+/** 교사가 수업 전에 연습해 볼 수 있는 예시 분포(18명). 설계 문서 §5.4 예시와 같은 값. */
+export const SAMPLE_CLASS_TOTAL = 18;
+export const SAMPLE_CLASS_COUNTS: Readonly<TypeCountMap> = {
+  MPS: 4,
+  MPT: 2,
+  MIS: 1,
+  MIT: 4,
+  EPS: 2,
+  EPT: 1,
+  EIS: 2,
+  EIT: 2,
+};
+
 export function sanitizeCount(value: unknown): number {
   const number = typeof value === 'number' ? value : Number(value);
   if (!Number.isFinite(number) || number <= 0) return 0;

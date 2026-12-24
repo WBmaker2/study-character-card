@@ -1,0 +1,1211 @@
+/* ==========================================================================
+   v1.2.0 — 새로고침 대비 · 세 축 변화 · QR 전달 · 학급 확장 · 시험 루틴
+   ========================================================================== */
+
+/* 문항 화면: 풀던 곳에서 이어서 */
+.test-restore-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+  margin: 0 auto 12px;
+  padding: 8px 12px;
+  max-width: 680px;
+  background: var(--yellow-soft);
+  border: 1.5px solid var(--ink);
+  border-radius: 14px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.test-restore-bar .icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+/* 지난 결과: 세 축 변화 그래프 */
+.trend-panel {
+  margin: 0 0 16px;
+  padding: 12px 14px 14px;
+  background: #fff;
+  border: 1.5px solid var(--ink);
+  border-radius: 16px;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.trend-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  font-family: var(--font-display);
+  font-size: 1.0625rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.trend-title .icon {
+  width: 18px;
+  height: 18px;
+  color: var(--cobalt);
+  flex: none;
+}
+
+.trend-note {
+  margin: 0 0 10px;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  line-height: 1.55;
+}
+
+.trend-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.trend-card {
+  margin: 0;
+  padding: 8px 9px 6px;
+  min-width: 0;
+  background: var(--sheet-soft);
+  border: 1.5px solid var(--line-soft);
+  border-radius: 12px;
+}
+
+.trend-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 6px;
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+.trend-card-axis {
+  color: var(--ink-soft);
+}
+
+.trend-card-latest {
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.trend-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 2px 0;
+}
+
+.trend-baseline {
+  stroke: var(--line-soft);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+
+.trend-line {
+  fill: none;
+  stroke: var(--cobalt);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.trend-dots circle {
+  fill: var(--cobalt);
+  stroke: #ffffff;
+  stroke-width: 1.4;
+}
+
+.trend-dots text {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  fill: var(--ink);
+}
+
+.trend-card-ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.625rem;
+  line-height: 1.4;
+  color: var(--ink-muted);
+}
+
+/* 홈: 면책 한 줄 · 환경 실험 한 줄 */
+.home-disclaimer {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 28px 0 0;
+  padding: 14px 4px 4px;
+  border-top: 1.5px dashed var(--line-soft);
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  line-height: 1.65;
+}
+
+.home-disclaimer .icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin-top: 3px;
+}
+
+.teacher-experiment {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 8px 12px;
+  background: rgba(255, 253, 245, 0.12);
+  border: 1.5px solid rgba(255, 253, 245, 0.4);
+  border-radius: 12px;
+  color: var(--sheet);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.55;
+}
+
+.teacher-experiment .icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin-top: 3px;
+  color: var(--yellow);
+}
+
+.teacher-experiment strong {
+  color: var(--yellow);
+  font-weight: 800;
+}
+
+/* 결과 화면: 시험 기간 루틴 링크 */
+.result-exam-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  margin-top: 6px;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.result-exam-link .icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+/* QR로 옮기기 대화상자 */
+.share-qr-card {
+  width: min(620px, calc(100vw - 32px));
+}
+
+.share-qr-layout {
+  display: grid;
+  grid-template-columns: 214px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+  margin: 14px 0 18px;
+}
+
+.share-qr-figure {
+  margin: 0;
+  text-align: center;
+}
+
+.share-qr-box {
+  display: grid;
+  place-items: center;
+  width: 200px;
+  height: 200px;
+  margin: 0 auto 6px;
+  padding: 6px;
+  background: #fff;
+  border: 1.5px solid var(--ink);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.share-qr-box svg,
+.share-qr-box img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.share-qr-loading {
+  padding: 8px;
+  color: var(--ink-muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.share-qr-figure figcaption {
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.share-qr-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.share-qr-controls .field-label {
+  margin-bottom: 0;
+}
+
+.share-qr-nickname {
+  margin: 0 0 4px;
+}
+
+.share-link-input {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
+.share-qr-status {
+  min-height: 1.3em;
+  margin: 0;
+  color: var(--leaf);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+/* 앱 QR 블록 (화면 포스터 + 인쇄물) */
+.app-qr-block {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+
+.app-qr-img {
+  display: block;
+  flex: none;
+  width: 64px;
+  height: 64px;
+  padding: 2px;
+  background: #fff;
+  border: 1.5px solid var(--ink);
+  border-radius: 8px;
+}
+
+.app-qr-caption {
+  color: var(--ink-soft);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+/* 학급 분포: 새 관리 버튼 · 포스터 QR */
+.class-manage-divider {
+  height: 0;
+  margin: 12px 0;
+  border-top: 1.5px dashed var(--line-soft);
+}
+
+.poster-qr-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1.5px dashed var(--line-soft);
+}
+
+.poster-qr-row p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  line-height: 1.55;
+}
+
+.class-page.is-board .poster-qr-row {
+  display: none !important;
+}
+
+/* 분포 스냅샷 */
+.snapshot-panel .field-label {
+  display: block;
+  margin-top: 10px;
+}
+
+.snapshot-panel .text-input {
+  width: 100%;
+  margin-bottom: 8px;
+}
+
+.snapshot-items {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.snapshot-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  background: #fff;
+  border: 1.5px solid var(--line-soft);
+  border-radius: 12px;
+}
+
+.snapshot-name {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.snapshot-meta {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.snapshot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.snapshot-empty {
+  margin: 10px 0 0;
+}
+
+/* 이번 주 우리 반 환경 실험 */
+.class-exp-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.class-exp-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.class-exp-text {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.25rem, 2.4vw, 1.6rem);
+  font-weight: 800;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+}
+
+.class-exp-card .experiment-card-meta {
+  margin: 0;
+}
+
+.class-exp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.class-exp-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.class-exp-form .field-label {
+  margin: 4px 0 0;
+}
+
+.class-page.is-board .class-exp-text {
+  font-size: clamp(1.7rem, 3.2vw, 2.5rem);
+}
+
+.class-page.is-board .class-exp-actions .btn {
+  min-height: 48px;
+}
+
+/* 여러 기기 실시간 방 패널 */
+.live-room-label {
+  margin: 10px 0 4px;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.live-room-code {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  background: var(--yellow);
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  box-shadow: 2px 2px 0 var(--ink);
+  font-family: var(--font-mono);
+  font-size: 1.6rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-align: center;
+}
+
+.live-room-qr-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.live-room-qr {
+  display: grid;
+  place-items: center;
+  width: 164px;
+  height: 164px;
+  margin: 0 auto;
+  padding: 6px;
+  background: #fff;
+  border: 1.5px solid var(--ink);
+  border-radius: 12px;
+  overflow: hidden;
+  color: var(--ink-muted);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.live-room-qr svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.live-room-link-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.live-room-link-box .field-label {
+  margin: 0;
+}
+
+.live-room-link-box input {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
+.live-status {
+  min-height: 1.4em;
+  margin: 10px 0 4px;
+  color: var(--leaf);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.live-status.is-error {
+  color: var(--danger);
+}
+
+.live-room-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+/* 수업 가이드: 타이머 버튼 */
+.lesson-flow-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.lesson-flow-timer-btn {
+  flex: none;
+  min-height: 44px;
+}
+
+/* 수업 타이머 대화상자 */
+.timer-card {
+  width: min(560px, calc(100vw - 32px));
+}
+
+.timer-flow-switch {
+  margin: 4px 0 14px;
+}
+
+.timer-body {
+  padding: 16px 16px 14px;
+  background: #fff;
+  border: 1.5px solid var(--ink);
+  border-radius: 16px;
+  box-shadow: 3px 3px 0 var(--ink);
+  text-align: center;
+}
+
+.timer-step-count {
+  margin: 0 0 8px;
+  color: var(--ink-soft);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.timer-dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.timer-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--line-soft);
+}
+
+.timer-dot.is-current {
+  background: var(--cobalt);
+  transform: scale(1.25);
+}
+
+.timer-dot.is-done {
+  background: var(--leaf);
+}
+
+.timer-step-title {
+  margin: 0 0 4px;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.timer-step-detail {
+  margin: 0 0 10px;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.timer-clock {
+  margin: 0 0 10px;
+  font-family: var(--font-mono);
+  font-size: clamp(2.6rem, 9vw, 3.6rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.timer-track {
+  height: 12px;
+  margin-bottom: 8px;
+  background: var(--paper);
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.timer-fill {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: var(--cobalt);
+  transition: width 0.25s linear;
+}
+
+.timer-step-budget {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.timer-actions {
+  margin-top: 14px;
+}
+
+.timer-note {
+  margin: 10px 0 0;
+  color: var(--ink-muted);
+  font-size: 0.75rem;
+  line-height: 1.6;
+}
+
+/* 학급 맞춤 문항(JSON) 대화상자 */
+.content-editor-card {
+  width: min(680px, calc(100vw - 32px));
+}
+
+.content-editor-status {
+  margin: 10px 0 12px;
+  padding: 8px 12px;
+  background: var(--cobalt-tint);
+  border: 1.5px solid var(--ink);
+  border-radius: 12px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.content-editor-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.content-editor-result {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--ink);
+  border-radius: 12px;
+  background: #fff;
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.content-editor-result[data-tone="ok"] {
+  background: #e6f2e8;
+}
+
+.content-editor-result[data-tone="error"] {
+  background: var(--danger-soft);
+}
+
+.content-editor-result-title {
+  margin: 0 0 2px;
+  font-weight: 800;
+}
+
+.content-editor-result p {
+  margin: 0 0 4px;
+}
+
+.content-editor-result ul {
+  margin: 6px 0 0;
+  padding-left: 1.15em;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 0.8125rem;
+}
+
+.content-editor-notes {
+  margin-top: 14px;
+  padding: 12px 14px;
+  background: var(--yellow-soft);
+  border: 1.5px solid var(--ink);
+  border-radius: 14px;
+}
+
+.content-editor-notes-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  font-size: 0.9375rem;
+  font-weight: 800;
+}
+
+.content-editor-notes-title .icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.content-editor-notes ul {
+  margin: 0;
+  padding-left: 1.15em;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+
+/* 시험 기간 루틴 카드 */
+.exam-page {
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: clamp(20px, 4vw, 40px) clamp(14px, 4vw, 24px) 48px;
+}
+
+.exam-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.exam-head-copy {
+  max-width: 720px;
+}
+
+.exam-title {
+  margin: 0 0 8px;
+  font-family: var(--font-display);
+  font-size: clamp(1.9rem, 4.4vw, 2.8rem);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+
+.exam-sub {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  line-height: 1.7;
+}
+
+.exam-home-link {
+  flex: none;
+}
+
+.exam-picker {
+  margin-bottom: 18px;
+  padding: 14px 16px;
+  background: var(--sheet);
+  border: 1.5px solid var(--ink);
+  border-radius: 18px;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.exam-picker .field-label {
+  display: block;
+  margin: 0 0 8px;
+}
+
+.exam-type-options {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.exam-type-option {
+  position: relative;
+  display: block;
+  cursor: pointer;
+}
+
+.exam-type-option input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+}
+
+.exam-type-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 56px;
+  padding: 8px 10px;
+  background: #fff;
+  border: 1.5px solid var(--line-soft);
+  border-radius: 12px;
+  line-height: 1.35;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.exam-type-body strong {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-weight: 800;
+  color: var(--cobalt-deep);
+}
+
+.exam-type-body span {
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.exam-type-option input:checked + .exam-type-body {
+  background: var(--yellow-soft);
+  border-color: var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.exam-type-option input:focus-visible + .exam-type-body {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.exam-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(250px, 0.7fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.exam-card {
+  padding: clamp(18px, 3vw, 28px);
+  background: var(--sheet);
+  border: 2px solid var(--ink);
+  border-radius: 22px;
+  box-shadow: 6px 6px 0 var(--ink);
+}
+
+.exam-card-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.exam-card-stamp {
+  flex: none;
+  width: 84px;
+  height: 84px;
+  border-radius: 20px;
+}
+
+.exam-card-titles {
+  min-width: 0;
+}
+
+.exam-card-code {
+  display: inline-block;
+  margin-bottom: 4px;
+  padding: 2px 9px;
+  background: var(--cobalt);
+  color: #ffffff;
+  border-radius: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.exam-card-name {
+  margin: 0 0 2px;
+  font-family: var(--font-display);
+  font-size: clamp(1.45rem, 3vw, 1.9rem);
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.03em;
+}
+
+.exam-card-alias {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+.exam-phases {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.exam-phase {
+  padding: 12px 12px 8px;
+  background: #fff;
+  border: 1.5px solid var(--ink);
+  border-radius: 14px;
+}
+
+.exam-phase[data-phase="d3"] {
+  background: #fff7d6;
+}
+
+.exam-phase[data-phase="d1"] {
+  background: #e9f4ec;
+}
+
+.exam-phase[data-phase="day"] {
+  background: #ffece4;
+}
+
+.exam-phase-title {
+  margin: 0 0 2px;
+  font-size: 1.0625rem;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.exam-phase-badge {
+  display: inline-block;
+}
+
+.exam-phase-hint {
+  margin: 0 0 6px;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.exam-checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.exam-check-row {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 48px;
+  padding: 6px 2px;
+  cursor: pointer;
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+.exam-check-row input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+}
+
+.exam-check-box {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  background: #fff;
+  border: 1.5px solid var(--ink);
+  border-radius: 6px;
+  color: #ffffff;
+}
+
+.exam-check-box .icon {
+  display: none;
+  width: 15px;
+  height: 15px;
+}
+
+.exam-check-row input:checked + .exam-check-box {
+  background: var(--cobalt);
+  border-color: var(--cobalt);
+}
+
+.exam-check-row input:checked + .exam-check-box .icon {
+  display: block;
+}
+
+.exam-check-row input:checked + .exam-check-box + .exam-check-text {
+  color: var(--ink-soft);
+  text-decoration: line-through;
+}
+
+.exam-check-row input:focus-visible + .exam-check-box {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.exam-card-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1.5px dashed var(--line-soft);
+}
+
+.exam-card-foot-mark {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--coral);
+  border: 1.5px solid var(--ink);
+}
+
+.exam-card-foot p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+/* 실시간 참여 화면(#/join) */
+.join-page {
+  display: flex;
+  justify-content: center;
+  padding: clamp(24px, 5vw, 56px) clamp(14px, 4vw, 24px);
+}
+
+.join-card {
+  width: min(680px, 100%);
+  padding: clamp(22px, 4vw, 38px);
+  background: var(--sheet);
+  border: 2px solid var(--ink);
+  border-radius: 24px;
+  box-shadow: 6px 6px 0 var(--ink);
+}
+
+.join-title {
+  margin: 0 0 8px;
+  font-family: var(--font-display);
+  font-size: clamp(1.7rem, 4vw, 2.4rem);
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.03em;
+}
+
+.join-room-code {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 6px 12px;
+  background: var(--yellow-soft);
+  border: 1.5px solid var(--ink);
+  border-radius: 12px;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.join-room-code strong {
+  font-family: var(--font-mono);
+  font-size: 1.15rem;
+  letter-spacing: 0.12em;
+}
+
+.join-steps {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.join-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  background: #fff;
+  border: 1.5px solid var(--line-soft);
+  border-radius: 14px;
+}
+
+.join-step-num {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  background: var(--cobalt);
+  color: #fff;
+  border-radius: 50%;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  font-weight: 800;
+}
+
+.join-steps strong {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+.join-steps p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.join-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  background: var(--yellow-soft);
+  border: 1.5px solid var(--ink);
+  border-radius: 12px;
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.join-note .icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin-top: 3px;
+}
+
+.join-card .privacy-note {
+  margin-top: 14px;
+}
+
+/* 가정 안내문·활동지 안의 인쇄 전용 푸터는 인쇄 규칙(v1-2-print.css)에서만 보인다. */
+
+@media (max-width: 900px) {
+  .exam-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .exam-phases {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .trend-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .share-qr-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .exam-type-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .exam-head {
+    flex-wrap: wrap;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .exam-card,
+  .exam-picker,
+  .join-card,
+  .timer-body,
+  .content-editor-notes,
+  .trend-panel,
+  .snapshot-item {
+    border-width: 2.5px;
+  }
+
+  .exam-type-body,
+  .trend-card,
+  .trend-baseline {
+    border-color: var(--ink);
+    stroke: var(--ink);
+  }
+}

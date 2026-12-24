@@ -11,9 +11,11 @@ import { localStore, store } from './app/store';
 import type { Settings } from './domain/types';
 import { renderClassDistribution } from './ui/class-distribution';
 import { announce, query } from './ui/dom';
+import { renderExamRoutine } from './ui/exam-routine';
 import { renderExperiments } from './ui/experiments';
 import { renderHome } from './ui/home';
 import { brandMark, icon } from './ui/icons';
+import { renderJoin } from './ui/join';
 import { renderResult } from './ui/result';
 import { openSettingsDialog } from './ui/settings';
 import { renderTest } from './ui/test';
@@ -40,6 +42,8 @@ function setupStaticChrome(): void {
 }
 
 function setup(): void {
+  // 이 기기에 저장된 학급 맞춤 문항이 있으면 검증 후 기본 콘텐츠 대신 적용한다.
+  store.restoreCustomContent();
   setupStaticChrome();
   applySettings(store.get().settings);
 
@@ -68,9 +72,14 @@ function setup(): void {
     } else if (route.name === 'result') {
       const rawAt = route.query.get('at');
       const at = rawAt && /^\d+$/.test(rawAt) ? Number(rawAt) : null;
-      cleanup = renderResult(main, { at });
+      const rawShared = route.query.get('d');
+      cleanup = renderResult(main, { at, sharedCode: rawShared === null ? undefined : rawShared });
     } else if (route.name === 'experiments') {
       cleanup = renderExperiments(main);
+    } else if (route.name === 'exam-routine') {
+      cleanup = renderExamRoutine(main, { type: route.query.get('type') });
+    } else if (route.name === 'join') {
+      cleanup = renderJoin(main, { code: route.query.get('code') });
     } else {
       cleanup = renderClassDistribution(main);
     }
@@ -82,7 +91,11 @@ function setup(): void {
     if (
       !initial &&
       !ownsFocus &&
-      (route.name === 'home' || route.name === 'class' || route.name === 'experiments')
+      (route.name === 'home' ||
+        route.name === 'class' ||
+        route.name === 'experiments' ||
+        route.name === 'exam-routine' ||
+        route.name === 'join')
     ) {
       const heading = main.querySelector<HTMLElement>('h1');
       if (heading) {

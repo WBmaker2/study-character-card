@@ -1,4 +1,11 @@
-import { remainingCapacity, withClassDelta } from '../domain/distribution';
+import { buildClassBackup, type ClassBackup, type ClassBackupInput } from '../domain/backup';
+import {
+  CLASS_EXPERIMENT_RESCHEDULE_DAYS,
+  createClassExperiment,
+  validateClassExperimentText,
+} from '../domain/class-experiment';
+import { type ApplyContentResult, applyContentPack, resetContentPack } from '../domain/content';
+import { remainingCapacity, totalParticipants, withClassDelta } from '../domain/distribution';
 import {
   createExperimentEntry,
   DAY_MS,
@@ -6,20 +13,26 @@ import {
   validateReflection,
 } from '../domain/experiments';
 import { validateNickname } from '../domain/nickname';
+import type { TestAnswers } from '../domain/scoring';
+import { createClassSnapshot } from '../domain/snapshots';
 import {
   type ClassCounts,
+  type ClassExperiment,
+  type ClassSnapshot,
   DEFAULT_SETTINGS,
   type ExperimentEntry,
   type Settings,
   type TestResult,
   type TypeCode,
 } from '../domain/types';
+import { randomToken } from '../realtime/room';
 import {
   type ActiveSession,
   createLocalStore,
   createSessionStore,
   getBrowserLocalStorage,
   getBrowserSessionStorage,
+  type LiveRoomSession,
   type LocalStore,
   type SessionStore,
 } from '../storage/local';
@@ -31,6 +44,11 @@ export interface AppData {
   activeSession: ActiveSession | null;
   experiments: ExperimentEntry[];
   classLocked: boolean;
+  classExperiment: ClassExperiment | null;
+  snapshots: ClassSnapshot[];
+  liveRoom: LiveRoomSession | null;
+  liveJoinCode: string | null;
+  liveSubmitted: boolean;
 }
 
 type Listener = (data: AppData) => void;
@@ -45,9 +63,28 @@ export type AddToClassResult =
 export type RemoveFromClassResult =
   { ok: true; added: false; data: ClassCounts } | { ok: false; reason: 'no-active' | 'not-added' };
 
+export type ClassExperimentResult =
+  { ok: true; entry: ClassExperiment } | { ok: false; message: string };
+
+export type ClassSnapshotResult =
+  | { ok: true; snapshot: ClassSnapshot; snapshots: ClassSnapshot[] }
+  | { ok: false; message: string };
+
+interface ClassHistoryEntry {
+  classCounts: ClassCounts;
+  activeAdded: boolean;
+}
+
+const MAX_CLASS_HISTORY = 20;
+
+function cloneCounts(data: ClassCounts): ClassCounts {
+  return { counts: { ...data.counts }, total: data.total, updatedAt: data.updatedAt };
+}
+
 export class AppStore {
   private data: AppData;
   private listeners = new Set<Listener>();
+  private classHistory: ClassHistoryEntry[] = [];
 
   constructor(
     private readonly local: LocalStore,
@@ -61,6 +98,11 @@ export class AppStore {
       activeSession: this.session.load(),
       experiments: this.local.loadExperiments(),
       classLocked: this.session.loadClassLocked(),
+      classExperiment: this.local.loadClassExperiment(),
+      snapshots: this.local.loadClassSnapshots(),
+      liveRoom: this.session.loadLiveRoom(),
+      liveJoinCode: this.session.loadLiveJoinCode(),
+      liveSubmitted: this.session.loadLiveSubmitted(),
     };
   }
 
@@ -192,14 +234,74 @@ export class AppStore {
     this.emit();
   }
 
+  // --- 테스트 진행 초안 (탭 세션 동안만, 새로고침 대비) ---
+  loadTestProgress() {
+    return this.session.loadTestProgress();
+  }
+
+  saveTestProgress(answers: TestAnswers, index: number): void {
+    this.session.saveTestProgress(answers, index, this.now());
+  }
+
+  clearTestProgress(): void {
+    this.session.clearTestProgress();
+  }
+
+  // --- 학급 분포 실행 취소 ---
+  private pushClassHistory(): void {
+    this.classHistory.push({
+      classCounts: cloneCounts(this.data.classCounts),
+      activeAdded: this.data.activeSession?.added === true,
+    });
+    if (this.classHistory.length > MAX_CLASS_HISTORY) this.classHistory.shift();
+  }
+
+  canUndoClassChange(): boolean {
+    return this.classHistory.length > 0;
+  }
+
+  classUndoCount(): number {
+    return this.classHistory.length;
+  }
+
+  /** 직전 학급 분포 변경(집계·인원 수정·초기화·스냅샷 불러오기·백업 복원)을 되돌린다. */
+  undoClassChange(): boolean {
+    const previous = this.classHistory.pop();
+    if (!previous) return false;
+    const restored = this.local.saveClassCounts(previous.classCounts);
+    let activeSession = this.data.activeSession;
+    if (activeSession && activeSession.added !== previous.activeAdded) {
+      activeSession = { ...activeSession, added: previous.activeAdded };
+      this.session.save(activeSession);
+    }
+    this.data = { ...this.data, classCounts: restored, activeSession };
+    this.emit();
+    return true;
+  }
+
   saveClassCounts(data: ClassCounts): ClassCounts {
+    this.pushClassHistory();
     const saved = this.local.saveClassCounts(data);
     this.data = { ...this.data, classCounts: saved };
     this.emit();
     return saved;
   }
 
+  /** 실시간 방 집계를 로컬 분포에 반영한다. (실행 취소 기록에는 쌓지 않는다) */
+  applyLiveCounts(counts: ClassCounts['counts']): void {
+    const current = this.data.classCounts;
+    const data: ClassCounts = {
+      counts: { ...counts },
+      total: current.total,
+      updatedAt: this.now(),
+    };
+    const saved = this.local.saveClassCounts(data);
+    this.data = { ...this.data, classCounts: saved };
+    this.emit();
+  }
+
   resetClassCounts(): ClassCounts {
+    this.pushClassHistory();
     const reset = this.local.resetClassCounts(this.now());
     // 분포를 초기화하면 현재 결과의 '추가됨' 상태도 함께 푼다. (집계 0명인데 추가됨으로 보이지 않도록)
     let activeSession = this.data.activeSession;
@@ -218,6 +320,7 @@ export class AppStore {
     if (!active) return { ok: false, reason: 'no-active' };
     if (active.added) return { ok: false, reason: 'already-added' };
     if (remainingCapacity(this.data.classCounts) === 0) return { ok: false, reason: 'full' };
+    this.pushClassHistory();
     const data = withClassDelta(this.data.classCounts, active.result.typeCode, 1, this.now());
     const saved = this.local.saveClassCounts(data);
     const activeSession: ActiveSession = { ...active, added: true };
@@ -232,6 +335,7 @@ export class AppStore {
     const active = this.data.activeSession;
     if (!active) return { ok: false, reason: 'no-active' };
     if (!active.added) return { ok: false, reason: 'not-added' };
+    this.pushClassHistory();
     const data = withClassDelta(this.data.classCounts, active.result.typeCode, -1, this.now());
     const saved = this.local.saveClassCounts(data);
     const activeSession: ActiveSession = { ...active, added: false };
@@ -241,10 +345,225 @@ export class AppStore {
     return { ok: true, added: false, data: saved };
   }
 
-  /** 설정의 '데이터 초기화': 지난 결과·학급 분포·실험·설정·현재 세션·잠금을 모두 지운다. */
+  // --- 학급 스냅샷 보관함 ---
+  saveClassSnapshot(
+    label: string,
+  ):
+    | { ok: true; snapshot: ClassSnapshot; snapshots: ClassSnapshot[] }
+    | { ok: false; message: string } {
+    const data = this.data.classCounts;
+    if (totalParticipants(data.counts) === 0) {
+      return {
+        ok: false,
+        message: '먼저 분포를 모아 주세요. 참여 인원이 0명이면 저장할 수 없어요.',
+      };
+    }
+    const now = this.now();
+    let id = `snap-${now}`;
+    let suffix = 1;
+    while (this.data.snapshots.some((snapshot) => snapshot.id === id)) {
+      suffix += 1;
+      id = `snap-${now}-${suffix}`;
+    }
+    const snapshot = createClassSnapshot({
+      label,
+      counts: data.counts,
+      total: data.total,
+      now,
+      id,
+    });
+    if (!snapshot) return { ok: false, message: '스냅샷을 만들지 못했어요.' };
+    const snapshots = this.local.saveClassSnapshots([snapshot, ...this.data.snapshots]);
+    this.data = { ...this.data, snapshots };
+    this.emit();
+    return { ok: true, snapshot, snapshots };
+  }
+
+  removeClassSnapshot(id: string): ClassSnapshot[] {
+    const snapshots = this.local.saveClassSnapshots(
+      this.data.snapshots.filter((snapshot) => snapshot.id !== id),
+    );
+    this.data = { ...this.data, snapshots };
+    this.emit();
+    return snapshots;
+  }
+
+  loadClassSnapshot(id: string): { ok: true; data: ClassCounts } | { ok: false } {
+    const snapshot = this.data.snapshots.find((item) => item.id === id);
+    if (!snapshot) return { ok: false };
+    this.pushClassHistory();
+    const counted = totalParticipants(snapshot.counts);
+    const total = snapshot.total > 0 ? Math.max(snapshot.total, counted) : 0;
+    const saved = this.local.saveClassCounts({
+      counts: { ...snapshot.counts },
+      total,
+      updatedAt: this.now(),
+    });
+    this.data = { ...this.data, classCounts: saved };
+    this.emit();
+    return { ok: true, data: saved };
+  }
+
+  // --- 이번 주 우리 반 환경 실험 ---
+  setClassExperiment(
+    text: string,
+  ): { ok: true; entry: ClassExperiment; created: boolean } | { ok: false; message: string } {
+    const checked = validateClassExperimentText(text);
+    if (!checked.ok) return { ok: false, message: checked.message };
+    const existing = this.data.classExperiment;
+    if (existing && existing.status === 'active' && existing.text === checked.value) {
+      return { ok: true, entry: existing, created: false };
+    }
+    const entry = createClassExperiment(checked.value, this.now());
+    if (!entry) return { ok: false, message: '환경 실험을 저장하지 못했어요.' };
+    const saved = this.local.saveClassExperiment(entry);
+    if (!saved) return { ok: false, message: '환경 실험을 저장하지 못했어요.' };
+    this.data = { ...this.data, classExperiment: saved };
+    this.emit();
+    return { ok: true, entry: saved, created: true };
+  }
+
+  completeClassExperiment(rawReflection: string): ClassExperimentResult {
+    const checked = validateReflection(rawReflection);
+    if (!checked.ok) return { ok: false, message: checked.message };
+    const entry = this.data.classExperiment;
+    if (!entry) return { ok: false, message: '먼저 이번 주 환경 실험을 정해 주세요.' };
+    if (entry.status === 'done') {
+      return { ok: false, message: '이미 해낸 실험으로 기록되어 있어요.' };
+    }
+    const updated: ClassExperiment = {
+      ...entry,
+      status: 'done',
+      reflection: checked.value,
+      completedAt: this.now(),
+    };
+    const saved = this.local.saveClassExperiment(updated);
+    if (!saved) return { ok: false, message: '환경 실험을 저장하지 못했어요.' };
+    this.data = { ...this.data, classExperiment: saved };
+    this.emit();
+    return { ok: true, entry: saved };
+  }
+
+  rescheduleClassExperiment(rawReflection: string): ClassExperimentResult {
+    const checked = validateReflection(rawReflection);
+    if (!checked.ok) return { ok: false, message: checked.message };
+    const entry = this.data.classExperiment;
+    if (!entry) return { ok: false, message: '먼저 이번 주 환경 실험을 정해 주세요.' };
+    if (entry.status === 'done') {
+      return { ok: false, message: '이미 해낸 실험은 다시 예약할 수 없어요.' };
+    }
+    const updated: ClassExperiment = {
+      ...entry,
+      reviewAt: this.now() + CLASS_EXPERIMENT_RESCHEDULE_DAYS * DAY_MS,
+      reflection: checked.value,
+    };
+    const saved = this.local.saveClassExperiment(updated);
+    if (!saved) return { ok: false, message: '환경 실험을 저장하지 못했어요.' };
+    this.data = { ...this.data, classExperiment: saved };
+    this.emit();
+    return { ok: true, entry: saved };
+  }
+
+  clearClassExperiment(): void {
+    this.local.saveClassExperiment(null);
+    this.data = { ...this.data, classExperiment: null };
+    this.emit();
+  }
+
+  // --- 분포 백업/복원 ---
+  classBackupInput(): ClassBackupInput {
+    return {
+      classCounts: this.data.classCounts,
+      classExperiment: this.data.classExperiment,
+      snapshots: this.data.snapshots,
+    };
+  }
+
+  exportClassBackup(): ClassBackup {
+    return buildClassBackup(this.classBackupInput(), this.now());
+  }
+
+  restoreClassBackup(backup: ClassBackup): void {
+    this.pushClassHistory();
+    const classCounts = this.local.saveClassCounts(backup.classCounts);
+    const classExperiment = this.local.saveClassExperiment(backup.classExperiment);
+    const snapshots = this.local.saveClassSnapshots(backup.snapshots);
+    this.data = { ...this.data, classCounts, classExperiment, snapshots };
+    this.emit();
+  }
+
+  // --- 학급 맞춤 콘텐츠(로컬) ---
+  /** 앱 시작 시 저장된 학급 맞춤 콘텐츠를 검증해 적용한다. 실패하면 그 기록을 지운다. */
+  restoreCustomContent(): boolean {
+    const raw = this.local.loadCustomContent();
+    if (raw === null || raw === undefined) {
+      // 내용이 깨져 JSON으로 읽히지 않는 기록도 남기지 않는다.
+      if (this.local.hasCustomContent()) this.local.removeCustomContent();
+      resetContentPack();
+      return false;
+    }
+    const outcome = applyContentPack(raw);
+    if (!outcome.ok) {
+      this.local.removeCustomContent();
+      resetContentPack();
+      return false;
+    }
+    return true;
+  }
+
+  applyCustomContent(pack: unknown): ApplyContentResult {
+    const outcome = applyContentPack(pack);
+    if (!outcome.ok) return outcome;
+    this.local.saveCustomContent(pack);
+    this.emit();
+    return { ok: true };
+  }
+
+  clearCustomContent(): void {
+    this.local.removeCustomContent();
+    resetContentPack();
+    this.emit();
+  }
+
+  // --- 실시간 방(설정 빌드에서만) ---
+  saveLiveRoom(room: LiveRoomSession | null): void {
+    this.session.saveLiveRoom(room);
+    this.data = { ...this.data, liveRoom: room };
+    this.emit();
+  }
+
+  saveLiveJoinCode(code: string | null): void {
+    this.session.saveLiveJoinCode(code);
+    this.data = { ...this.data, liveJoinCode: this.session.loadLiveJoinCode() };
+    this.emit();
+  }
+
+  getOrCreateLiveVoterId(): string {
+    const existing = this.session.loadLiveVoterId();
+    if (existing) return existing;
+    const id = randomToken();
+    this.session.saveLiveVoterId(id);
+    return id;
+  }
+
+  markLiveSubmitted(submitted: boolean): void {
+    this.session.saveLiveSubmitted(submitted);
+    this.data = { ...this.data, liveSubmitted: submitted };
+    this.emit();
+  }
+
+  resetLiveVoter(): void {
+    this.session.resetLiveVoter();
+    this.data = { ...this.data, liveSubmitted: false };
+    this.emit();
+  }
+
+  /** 설정의 '데이터 초기화': 지난 결과·학급 분포·실험·설정·현재 세션·잠금·맞춤 콘텐츠를 모두 지운다. */
   clearAllData(): void {
     this.local.clearAllData();
     this.session.clearAll();
+    this.classHistory = [];
+    resetContentPack();
     this.data = {
       settings: { ...DEFAULT_SETTINGS },
       results: [],
@@ -252,6 +571,11 @@ export class AppStore {
       activeSession: null,
       experiments: [],
       classLocked: false,
+      classExperiment: null,
+      snapshots: [],
+      liveRoom: null,
+      liveJoinCode: null,
+      liveSubmitted: false,
     };
     this.emit();
   }

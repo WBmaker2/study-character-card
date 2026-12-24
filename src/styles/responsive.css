@@ -1,0 +1,463 @@
+/* ==========================================================================
+   반응형
+   ========================================================================== */
+
+@media (max-width: 1020px) {
+  .result-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .card-column {
+    position: static;
+  }
+
+  .result-panel {
+    width: 100%;
+    max-width: 640px;
+    margin: 0 auto;
+  }
+
+  .class-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .class-side {
+    position: static;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+@media (max-width: 920px) {
+  .home-hero {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+    gap: 10px;
+  }
+
+  .hero-copy {
+    max-width: 640px;
+  }
+
+  .hero-art-stage {
+    max-width: 450px;
+    height: 420px;
+  }
+
+  .axis-card-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    max-width: 640px;
+    margin: 0 auto;
+  }
+
+  .axis-card:nth-child(2) {
+    transform: rotate(0.7deg);
+  }
+
+  .teacher-band {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .teacher-band-action {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+  }
+}
+
+@media (max-width: 900px) {
+  .type-row {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    row-gap: 6px;
+  }
+
+  .type-row-stamp {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+  }
+
+  .type-row-track {
+    grid-column: 2 / -1;
+    grid-row: 2;
+    height: 20px;
+  }
+
+  .class-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .axis-splits {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .axis-split {
+    display: grid;
+    grid-template-columns: 92px minmax(0, 1fr);
+    align-items: center;
+    column-gap: 12px;
+    row-gap: 4px;
+  }
+
+  .axis-split-top {
+    grid-row: 1 / span 2;
+    margin-bottom: 0;
+  }
+
+  .split-track {
+    margin-bottom: 0;
+  }
+
+  .split-legend {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+  }
+}
+
+@media (max-width: 640px) {
+  .brand-text-tail {
+    display: none;
+  }
+
+  .nav-label {
+    display: none;
+  }
+
+  .nav-link {
+    width: 48px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .hero-art-stage {
+    height: 380px;
+  }
+
+  .mini-card {
+    width: 158px;
+    padding: 12px;
+    border-radius: 18px;
+  }
+
+  .mini-card--left {
+    left: 0;
+    top: 78px;
+  }
+
+  .mini-card--right {
+    right: 0;
+    top: 90px;
+  }
+
+  .mini-card--center {
+    top: 22px;
+  }
+
+  .mini-card .stamp-badge {
+    width: 64px;
+    height: 64px;
+    border-radius: 15px;
+  }
+
+  .mini-card-kicker {
+    display: none;
+  }
+
+  .mini-card-top {
+    justify-content: flex-end;
+    margin-bottom: 4px;
+  }
+
+  .mini-card-name {
+    font-size: 1.08rem;
+  }
+
+  .result-head,
+  .class-head {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .result-home-link,
+  .class-home-link {
+    align-self: flex-start;
+  }
+
+  .class-total-box {
+    margin-left: 0;
+    text-align: left;
+  }
+
+  .total-view,
+  .total-form {
+    align-items: flex-start;
+  }
+
+  .total-form .summary-label,
+  .total-form .field-help,
+  .total-form .field-error {
+    text-align: left;
+  }
+
+  .total-form-row {
+    justify-content: flex-start;
+  }
+
+  .class-summary-top {
+    gap: 14px;
+  }
+
+  .axis-split {
+    grid-template-columns: 82px minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .theme-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .theme-option-body {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+  }
+
+  .theme-option-text {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 2px 8px;
+  }
+
+  .theme-option-text small {
+    margin-top: 0;
+  }
+
+  .hero-actions {
+    gap: 12px;
+  }
+
+  .hero-actions .btn {
+    flex: 1 1 auto;
+  }
+
+  .teacher-band-action {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+  }
+
+  .teacher-band-action .btn {
+    width: 100%;
+  }
+
+  .teacher-stamp {
+    width: 68px;
+    height: 68px;
+    font-size: 0.9rem;
+  }
+
+  .past-date {
+    display: none;
+  }
+
+  .modal-card {
+    padding: 18px 16px;
+    box-shadow: 5px 5px 0 var(--ink);
+  }
+
+  .settings-card {
+    width: calc(100vw - 24px);
+  }
+
+  .tally-row {
+    padding: 8px;
+  }
+
+  .stepper {
+    width: 100%;
+    justify-content: flex-end;
+    margin-left: 0;
+  }
+
+  .action-grid {
+    gap: 8px;
+  }
+
+  .card-tip-line {
+    text-align: left;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 420px) {
+  .hero-art-stage {
+    height: 338px;
+  }
+
+  .mini-card {
+    width: 142px;
+    padding: 10px 10px 12px;
+    border-radius: 16px;
+  }
+
+  .mini-card--left {
+    top: 70px;
+  }
+
+  .mini-card--right {
+    top: 84px;
+  }
+
+  .mini-card-kicker {
+    display: none;
+  }
+
+  .mini-card .stamp-badge {
+    width: 58px;
+    height: 58px;
+    border-radius: 14px;
+  }
+
+  .mini-card-top {
+    justify-content: flex-end;
+    margin-bottom: 4px;
+  }
+
+  .mini-card-name {
+    font-size: 1rem;
+  }
+
+  .mini-card-axis {
+    font-size: 0.75rem;
+    margin: 7px 0 9px;
+  }
+
+  .art-sticker {
+    top: 0;
+    right: 2px;
+    font-size: 0.6875rem;
+  }
+
+  .hero-lead {
+    font-size: 1rem;
+  }
+
+  .question-form {
+    padding: 20px 15px 22px;
+    border-radius: 22px;
+  }
+
+  .question-form::before {
+    width: 72px;
+    margin-left: -36px;
+  }
+
+  .option-body {
+    min-height: 56px;
+    padding: 11px 14px;
+    gap: 12px;
+    font-size: 1rem;
+    border-radius: 14px;
+  }
+
+  .action-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .result-panel .panel,
+  .class-page .panel {
+    padding: 16px 14px 18px;
+    border-radius: 18px;
+  }
+
+  .class-summary-card {
+    padding: 14px;
+  }
+
+  .panel-title {
+    font-size: 1rem;
+  }
+
+  .segmented {
+    display: flex;
+    width: 100%;
+  }
+
+  .segmented-option {
+    flex: 1;
+  }
+
+  .segmented-option span {
+    width: 100%;
+    padding: 8px 8px;
+    font-size: 0.875rem;
+    white-space: normal;
+    text-align: center;
+  }
+
+  .footer-meta {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 360px) {
+  .header-inner {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .brand {
+    font-size: 1rem;
+    gap: 7px;
+  }
+
+  .brand-mark {
+    width: 32px;
+    height: 32px;
+  }
+
+  .hero-art-stage {
+    height: 318px;
+  }
+
+  .mini-card {
+    width: 132px;
+  }
+
+  .mini-card .stamp-badge {
+    width: 52px;
+    height: 52px;
+  }
+
+  .hero-actions .btn {
+    width: 100%;
+    flex-basis: 100%;
+  }
+
+  .question-text {
+    font-size: 1.42rem;
+  }
+
+  .test-remaining {
+    font-size: 0.75rem;
+  }
+
+  .class-summary-top {
+    flex-direction: column;
+  }
+
+  .stepper {
+    justify-content: space-between;
+  }
+}
+

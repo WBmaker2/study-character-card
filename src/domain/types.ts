@@ -38,6 +38,8 @@ export interface Question {
   id: QuestionId;
   axis: Axis;
   text: string;
+  /** '쉬운 말 문항' 설정에서 보여 주는 더 짧고 쉬운 문장. 축·방향은 text와 같다. */
+  easyText: string;
   direction: Direction;
 }
 
@@ -113,6 +115,8 @@ export interface Settings {
   reducedMotion: boolean;
   nickname: string;
   tone: Tone;
+  /** 문항을 더 짧고 쉬운 말(easyText)로 보여 준다. 채점·결과는 같다. */
+  easyRead: boolean;
 }
 
 export type ExperimentStatus = 'active' | 'done';
@@ -135,12 +139,32 @@ export interface ClassCounts {
   updatedAt: number;
 }
 
+/** 이번 주 우리 반이 함께 해보는 공부 환경 실험. 일주일 뒤 스스로 돌아본다. */
+export interface ClassExperiment {
+  text: string;
+  startedAt: number;
+  reviewAt: number;
+  status: ExperimentStatus;
+  reflection: string;
+  completedAt: number | null;
+}
+
+/** 학급 분포 스냅샷(익명 유형 카운트만). 학기 초·중간 비교용. */
+export interface ClassSnapshot {
+  id: string;
+  label: string;
+  savedAt: number;
+  counts: Record<TypeCode, number>;
+  total: number;
+}
+
 export const DEFAULT_SETTINGS: Settings = {
   theme: 'basic',
   fontSize: 'md',
   reducedMotion: false,
   nickname: '',
   tone: 'basic',
+  easyRead: false,
 };
 
 export const CARD_THEMES: readonly CardTheme[] = ['basic', 'sunset', 'forest'];

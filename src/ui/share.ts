@@ -49,6 +49,29 @@ export function triggerDownload(dataUrl: string, fileName: string): void {
   link.remove();
 }
 
+/** Blob 데이터를 파일로 내려받는다. (캘린더 .ics, 백업 JSON, 콘텐츠 템플릿 등) */
+export function downloadBlobFile(blob: Blob, fileName: string): void {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  link.rel = 'noopener';
+  link.className = 'sr-only';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+/** 글자를 UTF-8 파일로 내려받는다. */
+export function downloadTextFile(
+  text: string,
+  fileName: string,
+  mimeType: string = 'text/plain;charset=utf-8',
+): void {
+  downloadBlobFile(new Blob([text], { type: mimeType }), fileName);
+}
+
 function createFallbackDialog(): {
   dialog: HTMLDialogElement;
   card: HTMLElement;

@@ -7,8 +7,9 @@ import {
 } from '../data/teacher-content';
 import { contentPack } from '../domain/content';
 import { axisCounts, totalParticipants } from '../domain/distribution';
-import { escapeHtml, query } from './dom';
+import { announce, escapeHtml, query } from './dom';
 import { type IconName, icon } from './icons';
+import { toast } from './toast';
 
 const MATERIAL_ICONS: Record<PrintMode, IconName> = {
   poster: 'chart',
@@ -72,7 +73,7 @@ export function openPrintMaterialsDialog(): void {
             </select>
             <label class="sr-only" for="print-experiment-custom">환경 실험 직접 입력</label>
             <input class="text-input print-experiment-custom" id="print-experiment-custom" data-testid="print-experiment-custom" type="text" maxlength="${EXPERIMENT_CUSTOM_MAX}" placeholder="예: 수업 시작 전 1분 호흡하기" hidden />
-            <p class="field-help">카드에 크게 들어갈 문구예요. 직접 입력은 최대 ${EXPERIMENT_CUSTOM_MAX}자까지 쓸 수 있어요.</p>
+            <p class="field-help">카드에 크게 들어갈 문구예요. 직접 입력은 최대 ${EXPERIMENT_CUSTOM_MAX}자까지 쓸 수 있어요. 인쇄하면 이 실험이 ‘이번 주 우리 반 환경 실험’으로 저장돼요.</p>
           </div>`
         : '';
     return `<li class="print-material" data-mode="${material.mode}">
@@ -132,6 +133,21 @@ export function openPrintMaterialsDialog(): void {
     syncExperimentPreview();
   });
   customInput.addEventListener('input', syncExperimentPreview);
+
+  // 저장된 이번 주 환경 실험이 있으면 그 실험을 기본값으로 불러온다.
+  const storedExperiment = store.get().classExperiment;
+  if (storedExperiment) {
+    if ((EXPERIMENT_PRESETS as readonly string[]).includes(storedExperiment.text)) {
+      presetSelect.value = storedExperiment.text;
+      customInput.hidden = true;
+    } else {
+      presetSelect.value = 'custom';
+      customInput.hidden = false;
+      customInput.value = storedExperiment.text;
+    }
+  } else {
+    customInput.hidden = true;
+  }
   // 대화상자를 열 때 기본 프리셋 문구를 인쇄 카드에 반영해 둔다.
   syncExperimentPreview();
 
@@ -151,7 +167,15 @@ export function openPrintMaterialsDialog(): void {
     if (!printBtn) return;
     const mode = printBtn.dataset.printMode as PrintMode | undefined;
     if (!mode) return;
-    if (mode === 'experiment') setPrintExperimentText(chosenExperiment());
+    if (mode === 'experiment') {
+      const text = chosenExperiment();
+      setPrintExperimentText(text);
+      const outcome = store.setClassExperiment(text);
+      if (outcome.ok && outcome.created) {
+        toast(`이번 주 우리 반 환경 실험을 ‘${outcome.entry.text}’으로 저장했어요.`, 'success');
+        announce(`이번 주 우리 반 환경 실험을 저장했어요. ${outcome.entry.text}`);
+      }
+    }
     // 인쇄 미리보기/PDF에 대화상자가 찍히지 않도록 먼저 닫고 인쇄한다.
     close();
     printWithMode(mode);

@@ -1,13 +1,17 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
+  applyContentPack,
   BANNED_WORDS,
   contentPack,
+  defaultContentPack,
   getQuestion,
   getReachableTypeCodes,
   getType,
   getTypeCopy,
   getTypeCopyByCode,
   getTypeOrNull,
+  isUsingCustomContent,
+  resetContentPack,
   validateContentPack,
 } from '../../src/domain/content';
 import { AXES, TYPE_CODES } from '../../src/domain/types';
@@ -258,5 +262,74 @@ describe('콘텐츠팩 검증기: 잘못된 콘텐츠를 걸러 낸다', () => {
     const pack = clonePack();
     (pack as { version: number }).version = 0;
     expect(validateContentPack(pack).some((error) => error.includes('version'))).toBe(true);
+  });
+
+  it('쉬운 말 문항(easyText)이 없거나 원문과 같거나 규칙을 어기면 실패한다', () => {
+    const missing = clonePack();
+    delete (missing.questions[0] as { easyText?: unknown }).easyText;
+    expect(validateContentPack(missing).some((error) => error.includes('easyText'))).toBe(true);
+
+    const same = clonePack();
+    same.questions[0].easyText = same.questions[0].text;
+    expect(validateContentPack(same).some((error) => error.includes('원문과 다른 쉬운 말'))).toBe(
+      true,
+    );
+
+    const banned = clonePack();
+    banned.questions[1].easyText = '천재는 밤늦게 공부해도 괜찮아요.';
+    expect(validateContentPack(banned).some((error) => error.includes('천재'))).toBe(true);
+
+    const question = clonePack();
+    question.questions[2].easyText = '이게 더 쉬운 말인가요?';
+    expect(validateContentPack(question).some((error) => error.includes('평서문'))).toBe(true);
+
+    const shortText = clonePack();
+    shortText.questions[2].easyText = '짧아요.';
+    expect(validateContentPack(shortText).some((error) => error.includes('8~45자'))).toBe(true);
+  });
+});
+
+describe('학급 맞춤 콘텐츠 적용', () => {
+  afterEach(() => resetContentPack());
+
+  it('모든 문항은 기본 문장과 다른 쉬운 말 문항을 갖는다', () => {
+    for (const question of contentPack.questions) {
+      expect(question.easyText.trim().length).toBeGreaterThanOrEqual(8);
+      expect(question.easyText).not.toBe(question.text);
+      expect(question.easyText).toMatch(/(요|다)[.!]?$/);
+    }
+  });
+
+  it('검증을 통과한 콘텐츠를 적용하면 조회 결과가 바뀌고 기본으로 되돌린다', () => {
+    const pack = clonePack();
+    pack.questions[0].text = '나는 아침에 눈을 뜨면 공부가 더 잘된다.';
+    pack.types[0].name = '차분한 아침 설계자';
+    expect(isUsingCustomContent()).toBe(false);
+    expect(applyContentPack(pack)).toEqual({ ok: true });
+    expect(isUsingCustomContent()).toBe(true);
+    expect(contentPack.questions[0].text).toBe('나는 아침에 눈을 뜨면 공부가 더 잘된다.');
+    expect(getType('MPS').name).toBe('차분한 아침 설계자');
+    expect(getTypeOrNull('MPS')?.name).toBe('차분한 아침 설계자');
+    resetContentPack();
+    expect(isUsingCustomContent()).toBe(false);
+    expect(contentPack).toBe(defaultContentPack);
+    expect(getType('MPS').name).toBe('고요한 아침 설계자');
+  });
+
+  it('검증에 실패하면 기존 콘텐츠를 유지하고 오류를 돌려준다', () => {
+    const pack = clonePack();
+    pack.questions.pop();
+    const outcome = applyContentPack(pack);
+    expect(outcome.ok).toBe(false);
+    if (!outcome.ok) expect(outcome.errors.some((error) => error.includes('9개'))).toBe(true);
+    expect(isUsingCustomContent()).toBe(false);
+    expect(contentPack).toBe(defaultContentPack);
+  });
+
+  it('잘못된 값은 오류 목록을 돌려주고 콘텐츠를 바꾸지 않는다', () => {
+    const outcome = applyContentPack(null);
+    expect(outcome.ok).toBe(false);
+    if (!outcome.ok) expect(outcome.errors.length).toBeGreaterThan(0);
+    expect(contentPack).toBe(defaultContentPack);
   });
 });

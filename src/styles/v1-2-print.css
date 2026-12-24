@@ -1,0 +1,206 @@
+/* ==========================================================================
+   v1.2.0 인쇄 규칙 — 인쇄물 QR 푸터 · 시험 기간 루틴 카드 · 포스터 QR
+   ========================================================================== */
+
+@media print {
+  /* 포스터에는 분포 요약만 담고, 화면의 환경 실험 편집 패널은 숨긴다. */
+  .class-experiment-panel {
+    display: none !important;
+  }
+
+  /* 학급 포스터(기본 인쇄)의 앱 QR 줄 */
+  .poster-qr-row {
+    display: flex !important;
+    align-items: center;
+    gap: 10px;
+    margin-top: 14px;
+    padding-top: 10px;
+    border-top: 1.5px dashed #1c1a15;
+  }
+
+  .poster-qr-row .app-qr-img {
+    width: 76px;
+    height: 76px;
+    border: 1.5px solid #1c1a15;
+    border-radius: 6px;
+  }
+
+  .poster-qr-row .app-qr-caption {
+    font-size: 11px;
+    color: #222222;
+  }
+
+  .poster-qr-row p {
+    margin: 0;
+    font-size: 11px;
+    line-height: 1.55;
+    color: #333333;
+  }
+
+  /* 인쇄 전용 시트 공통 푸터(설명 + 앱 QR) */
+  .print-sheet-footer {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 14px;
+    margin-top: 14px;
+    padding-top: 9px;
+    border-top: 1.5px dashed #1c1a15;
+    break-inside: avoid;
+  }
+
+  .print-sheet-footer .print-sheet-foot {
+    flex: 1;
+    margin: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .app-qr--print {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    flex: none;
+  }
+
+  .app-qr--print .app-qr-img {
+    width: 64px;
+    height: 64px;
+    padding: 1px;
+    background: #ffffff !important;
+    border: 1px solid #1c1a15;
+    border-radius: 4px;
+  }
+
+  .app-qr--print .app-qr-caption {
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: #222222;
+    white-space: nowrap;
+  }
+
+  /* 환경 실험 카드처럼 카드 내부에 푸터가 있는 경우 */
+  .print-experiment-card .print-sheet-footer {
+    margin-top: 18px;
+  }
+
+  /* 시험 기간 루틴 카드 인쇄 모드 */
+  body[data-print-mode="exam-routine"] .exam-head,
+  body[data-print-mode="exam-routine"] .exam-picker,
+  body[data-print-mode="exam-routine"] .exam-layout {
+    display: none !important;
+  }
+
+  body[data-print-mode="exam-routine"] .exam-page {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+    overflow: visible !important;
+  }
+
+  body[data-print-mode="exam-routine"] .print-exam-routine {
+    display: block !important;
+    width: 100% !important;
+    max-width: 190mm !important;
+    margin: 0 auto !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-exam-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    margin: 0 0 12px;
+    padding-bottom: 8px;
+    border-bottom: 1.5px solid #1c1a15;
+    font-size: 13px;
+    color: #222222;
+  }
+
+  .print-exam-code {
+    padding: 2px 8px;
+    background: #1f44d6 !important;
+    color: #ffffff !important;
+    border-radius: 6px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 800;
+  }
+
+  .print-exam-phases {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 9px;
+  }
+
+  .print-exam-phase {
+    padding: 10px 10px 8px;
+    border: 1.5px solid #1c1a15;
+    border-radius: 10px;
+    background: #ffffff !important;
+    break-inside: avoid;
+  }
+
+  .print-exam-phase:nth-child(1) {
+    background: #fff7d6 !important;
+  }
+
+  .print-exam-phase:nth-child(2) {
+    background: #e9f4ec !important;
+  }
+
+  .print-exam-phase:nth-child(3) {
+    background: #ffece4 !important;
+  }
+
+  .print-exam-phase h3 {
+    margin: 0 0 3px;
+    font-size: 15px;
+    font-weight: 800;
+    line-height: 1.35;
+    color: #111111;
+  }
+
+  .print-exam-hint {
+    margin: 0 0 6px;
+    font-size: 10.5px;
+    line-height: 1.5;
+    color: #444444;
+  }
+
+  .print-exam-phase ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .print-exam-phase li {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    font-size: 11.5px;
+    line-height: 1.55;
+    color: #222222;
+  }
+
+  .print-exam-box {
+    flex: none;
+    width: 13px;
+    height: 13px;
+    margin-top: 2px;
+    border: 1.5px solid #1c1a15;
+    border-radius: 3px;
+    background: #ffffff !important;
+  }
+
+  .print-exam-routine .print-sheet-footer {
+    margin-top: 12px;
+  }
+}

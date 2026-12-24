@@ -7,7 +7,7 @@ import {
   withClassDelta,
 } from '../domain/distribution';
 import { TYPE_CODES, type TypeCode } from '../domain/types';
-import { escapeHtml, query, queryAll } from './dom';
+import { announce, escapeHtml, query, queryAll } from './dom';
 import { icon } from './icons';
 import { stampBadgeHtml } from './stamp';
 
@@ -51,6 +51,7 @@ export function openQuickTallyDialog(): void {
     <p class="tally-message" data-tally-message role="status" aria-live="polite"></p>
     <ul class="tally-list">${rows}</ul>
     <div class="modal-actions">
+      <button type="button" class="btn btn-secondary" id="undo-tally" data-testid="undo-tally" disabled>${icon('undo')}<span>방금 집계 되돌리기</span></button>
       <button type="button" class="btn btn-primary" data-action="close">분포 보기</button>
     </div>
   </div>`;
@@ -59,6 +60,7 @@ export function openQuickTallyDialog(): void {
 
   const summaryEl = query<HTMLElement>(dialog, '[data-tally-summary]');
   const messageEl = query<HTMLElement>(dialog, '[data-tally-message]');
+  const undoBtn = query<HTMLButtonElement>(dialog, '#undo-tally');
   const plusButtons = queryAll<HTMLButtonElement>(dialog, '[data-action="plus"]');
   const rowByCode = (code: TypeCode) =>
     query<HTMLElement>(dialog, `.tally-row[data-code="${code}"]`);
@@ -78,6 +80,7 @@ export function openQuickTallyDialog(): void {
     summaryEl.textContent = `지금까지 ${total}명 집계 · ${capText}`;
     messageEl.textContent = message;
     messageEl.classList.toggle('is-visible', message.length > 0);
+    undoBtn.disabled = !store.canUndoClassChange();
 
     for (const code of TYPE_CODES) {
       const count = data.counts[code];
@@ -111,6 +114,14 @@ export function openQuickTallyDialog(): void {
       return;
     }
     if (!(target instanceof Element)) return;
+    if (target.closest('#undo-tally')) {
+      if (store.undoClassChange()) {
+        message = '방금 한 집계를 되돌렸어요.';
+        refresh();
+        announce('방금 한 집계를 되돌렸어요.');
+      }
+      return;
+    }
     const actionEl = target.closest<HTMLElement>('[data-action]');
     if (!actionEl) return;
     const action = actionEl.dataset.action;

@@ -29,7 +29,13 @@ export type IconName =
   | 'volume'
   | 'presentation'
   | 'play'
-  | 'stop';
+  | 'stop'
+  | 'qr'
+  | 'pause'
+  | 'undo'
+  | 'timer'
+  | 'upload'
+  | 'file';
 
 const ICON_PATHS: Record<IconName, string> = {
   arrowLeft: '<path d="M19 12H5"/><path d="m12 19-7-7 7-7"/>',
@@ -76,6 +82,13 @@ const ICON_PATHS: Record<IconName, string> = {
     '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4"/><path d="M8 20h8"/>',
   play: '<path d="M7 4.5v15l12-7.5-12-7.5Z"/>',
   stop: '<rect x="6" y="6" width="12" height="12" rx="1.5"/>',
+  qr: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3z"/><path d="M20 14v3"/><path d="M14 20h3"/><path d="M20 20h1"/>',
+  pause:
+    '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>',
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M9 2h6"/>',
+  upload: '<path d="M12 21V9"/><path d="m7 14 5-5 5 5"/><path d="M5 3h14"/>',
+  file: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z"/><path d="M14 3v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/>',
 };
 
 /** 정적 아이콘 SVG. 항상 장식용(aria-hidden)으로 두고, 버튼에는 텍스트 라벨을 함께 제공한다. */

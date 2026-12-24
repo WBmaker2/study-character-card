@@ -46,7 +46,9 @@ test.describe('공부 캐릭터 카드 — 핵심 흐름', () => {
   }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('어떤 캐릭터');
-    await expect(page.getByText('재미로 보는 공부 습관 힌트예요.')).toBeVisible();
+    await expect(
+      page.locator('.hero-note').getByText('재미로 보는 공부 습관 힌트예요.'),
+    ).toBeVisible();
 
     await page.getByTestId('start-test').click();
     await expect(page.getByTestId('progress-count')).toContainText('1 / 9');
@@ -497,7 +499,7 @@ test.describe('접근성 · 설정', () => {
     const settings = page.locator('dialog.settings-modal[open]');
     await expect(settings).toBeVisible();
     await expect(settings).toContainText('교사용 안내');
-    await expect(settings).toContainText('v1.1.0');
+    await expect(settings).toContainText('v1.2.0');
     await expect(settings).toContainText('앱 설치 · 오프라인');
 
     // 글자 크기 크게: html 글자 크기가 20px(16px × 1.25)가 된다.
@@ -513,7 +515,7 @@ test.describe('접근성 · 설정', () => {
     expect(widths.scroll).toBeLessThanOrEqual(widths.inner);
 
     // 모션 줄이기
-    await settings.locator('.switch-row .switch-track').click();
+    await settings.locator('label[for="setting-reduced-motion"] .switch-track').click();
     expect(await page.evaluate(() => document.documentElement.dataset.reducedMotion)).toBe('true');
     const pulseDisplay = await page.evaluate(() => {
       const pulse = document.querySelector('.btn-pulse');

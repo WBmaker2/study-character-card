@@ -1,9 +1,11 @@
 import { store } from '../app/store';
+import { buildExperimentIcs, icsFileName } from '../domain/calendar';
 import { getTypeOrNull } from '../domain/content';
 import { daysUntilDue, isExperimentDue, MAX_REFLECTION_LENGTH } from '../domain/experiments';
 import type { ExperimentEntry } from '../domain/types';
 import { announce, escapeHtml, formatDateKo, query } from './dom';
 import { icon } from './icons';
+import { downloadTextFile } from './share';
 import { toast } from './toast';
 
 function typeLabel(entry: ExperimentEntry): string {
@@ -35,6 +37,9 @@ function activeCardHtml(entry: ExperimentEntry, now: number): string {
       </button>
       <button class="btn btn-secondary" type="button" data-action="reschedule" data-id="${escapeHtml(entry.id)}" data-testid="reschedule-experiment">
         ${icon('clock')}<span>조금 더 해볼래요</span>
+      </button>
+      <button class="btn btn-secondary" type="button" data-action="calendar" data-id="${escapeHtml(entry.id)}" data-testid="calendar-experiment">
+        ${icon('calendar')}<span>캘린더에 추가</span>
       </button>
       <button class="btn btn-danger-ghost" type="button" data-action="delete" data-id="${escapeHtml(entry.id)}" aria-label="${escapeHtml(typeLabel(entry))} 실험 삭제" data-testid="delete-experiment">
         ${icon('trash')}<span>삭제</span>
@@ -175,6 +180,20 @@ export function renderExperiments(root: HTMLElement): () => void {
       focusHeading(
         store.get().experiments.length > 0 ? '#active-experiments-title' : '#experiments-title',
       );
+      return;
+    }
+
+    if (action === 'calendar') {
+      const entry = store.get().experiments.find((item) => item.id === id);
+      if (!entry) return;
+      const type = getTypeOrNull(entry.typeCode);
+      downloadTextFile(
+        buildExperimentIcs(entry, type?.name ?? entry.typeCode),
+        icsFileName(entry),
+        'text/calendar;charset=utf-8',
+      );
+      toast('캘린더 파일을 내려받았어요. 열어서 일정을 추가해 보세요.', 'success');
+      announce('실험 돌아보기 일정을 캘린더 파일로 내려받았어요.');
       return;
     }
 

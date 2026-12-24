@@ -1,11 +1,17 @@
+import { normalizeClassExperiment } from '../domain/class-experiment';
 import { emptyTypeCounts, sanitizeCount } from '../domain/distribution';
 import { MAX_EXPERIMENTS, normalizeExperiment } from '../domain/experiments';
 import { readStoredNickname } from '../domain/nickname';
+import type { TestAnswers } from '../domain/scoring';
+import { MAX_CLASS_SNAPSHOTS, normalizeClassSnapshot } from '../domain/snapshots';
+import { normalizeTestProgress } from '../domain/test-progress';
 import {
   type AxisScores,
   CARD_THEMES,
   type CardTheme,
   type ClassCounts,
+  type ClassExperiment,
+  type ClassSnapshot,
   DEFAULT_SETTINGS,
   type ExperimentEntry,
   type FontSizeSetting,
@@ -15,17 +21,31 @@ import {
   TYPE_CODES,
   type TypeCode,
 } from '../domain/types';
+import { isValidRoomCode } from '../realtime/room';
 
 export const STORAGE_NAMESPACE = 'study-character:v1';
 
+/** localStorage 키 (기기에 남는 기록) */
 export const storageKeys = {
   results: `${STORAGE_NAMESPACE}:myResults`,
   classCounts: `${STORAGE_NAMESPACE}:classCounts`,
   settings: `${STORAGE_NAMESPACE}:settings`,
   lastNickname: `${STORAGE_NAMESPACE}:lastNickname`,
   experiments: `${STORAGE_NAMESPACE}:experiments`,
+  classExperiment: `${STORAGE_NAMESPACE}:classExperiment`,
+  classSnapshots: `${STORAGE_NAMESPACE}:classSnapshots`,
+  customContent: `${STORAGE_NAMESPACE}:customContent`,
+} as const;
+
+/** sessionStorage 키 (탭을 닫으면 사라지는 임시 기록) */
+export const sessionKeys = {
   session: `${STORAGE_NAMESPACE}:session`,
   classLocked: `${STORAGE_NAMESPACE}:classLocked`,
+  testProgress: `${STORAGE_NAMESPACE}:testProgress`,
+  liveRoom: `${STORAGE_NAMESPACE}:liveRoom`,
+  liveJoinCode: `${STORAGE_NAMESPACE}:liveJoinCode`,
+  liveVoterId: `${STORAGE_NAMESPACE}:liveVoterId`,
+  liveSubmitted: `${STORAGE_NAMESPACE}:liveSubmitted`,
 } as const;
 
 export const MAX_STORED_RESULTS = 5;
@@ -160,6 +180,7 @@ function normalizeSettings(value: unknown): Settings {
   }
   if (typeof value.reducedMotion === 'boolean') next.reducedMotion = value.reducedMotion;
   if (value.tone === 'basic' || value.tone === 'senior') next.tone = value.tone as Tone;
+  if (typeof value.easyRead === 'boolean') next.easyRead = value.easyRead;
   next.nickname = readStoredNickname(value.nickname);
   return next;
 }
@@ -346,9 +367,82 @@ export function createLocalStore(storage: KeyValueStorage, options: LocalStoreOp
       return writeExperiments(readExperiments().filter((entry) => entry.id !== id));
     },
 
+    loadClassExperiment(): ClassExperiment | null {
+      return normalizeClassExperiment(parseJson(storage.getItem(storageKeys.classExperiment)));
+    },
+
+    saveClassExperiment(entry: ClassExperiment | null): ClassExperiment | null {
+      const normalized = entry ? normalizeClassExperiment(entry) : null;
+      try {
+        if (normalized) {
+          storage.setItem(storageKeys.classExperiment, JSON.stringify(normalized));
+        } else {
+          storage.removeItem(storageKeys.classExperiment);
+        }
+      } catch {
+        // 무시
+      }
+      return normalized;
+    },
+
+    loadClassSnapshots(): ClassSnapshot[] {
+      const parsed = parseJson(storage.getItem(storageKeys.classSnapshots));
+      if (!Array.isArray(parsed)) return [];
+      const snapshots: ClassSnapshot[] = [];
+      for (const item of parsed) {
+        const normalized = normalizeClassSnapshot(item);
+        if (!normalized) continue;
+        if (snapshots.some((existing) => existing.id === normalized.id)) continue;
+        snapshots.push(normalized);
+        if (snapshots.length >= MAX_CLASS_SNAPSHOTS) break;
+      }
+      return snapshots.sort((a, b) => b.savedAt - a.savedAt);
+    },
+
+    saveClassSnapshots(snapshots: readonly ClassSnapshot[]): ClassSnapshot[] {
+      const normalized: ClassSnapshot[] = [];
+      for (const snapshot of [...snapshots].sort((a, b) => b.savedAt - a.savedAt)) {
+        const item = normalizeClassSnapshot(snapshot);
+        if (!item) continue;
+        if (normalized.some((existing) => existing.id === item.id)) continue;
+        normalized.push(item);
+        if (normalized.length >= MAX_CLASS_SNAPSHOTS) break;
+      }
+      try {
+        storage.setItem(storageKeys.classSnapshots, JSON.stringify(normalized));
+      } catch {
+        // 무시
+      }
+      return normalized;
+    },
+
+    /** 학급 맞춤 콘텐츠팩 원본 JSON. 검증은 적용하는 쪽(store/content)에서 한다. */
+    loadCustomContent(): unknown {
+      return parseJson(storage.getItem(storageKeys.customContent));
+    },
+
+    hasCustomContent(): boolean {
+      return storage.getItem(storageKeys.customContent) !== null;
+    },
+
+    saveCustomContent(pack: unknown): void {
+      try {
+        storage.setItem(storageKeys.customContent, JSON.stringify(pack));
+      } catch {
+        // 무시
+      }
+    },
+
+    removeCustomContent(): void {
+      try {
+        storage.removeItem(storageKeys.customContent);
+      } catch {
+        // 무시
+      }
+    },
+
     clearAllData(): void {
       for (const key of Object.values(storageKeys)) {
-        if (key === storageKeys.session || key === storageKeys.classLocked) continue;
         try {
           storage.removeItem(key);
         } catch {
@@ -359,10 +453,16 @@ export function createLocalStore(storage: KeyValueStorage, options: LocalStoreOp
   };
 }
 
+export interface LiveRoomSession {
+  code: string;
+  hostToken: string;
+  expiresAt: string | null;
+}
+
 export function createSessionStore(storage: KeyValueStorage) {
   return {
     load(): ActiveSession | null {
-      const parsed = parseJson(storage.getItem(storageKeys.session));
+      const parsed = parseJson(storage.getItem(sessionKeys.session));
       if (!isRecord(parsed)) return null;
       const result = normalizeResult(parsed.result);
       if (!result) return null;
@@ -373,7 +473,7 @@ export function createSessionStore(storage: KeyValueStorage) {
       if (!normalized) return;
       try {
         storage.setItem(
-          storageKeys.session,
+          sessionKeys.session,
           JSON.stringify({ result: normalized, added: session.added === true }),
         );
       } catch {
@@ -382,24 +482,118 @@ export function createSessionStore(storage: KeyValueStorage) {
     },
     clear(): void {
       try {
-        storage.removeItem(storageKeys.session);
+        storage.removeItem(sessionKeys.session);
       } catch {
         // 무시
       }
     },
     loadClassLocked(): boolean {
-      return storage.getItem(storageKeys.classLocked) === '1';
+      return storage.getItem(sessionKeys.classLocked) === '1';
     },
     saveClassLocked(locked: boolean): void {
       try {
-        if (locked) storage.setItem(storageKeys.classLocked, '1');
-        else storage.removeItem(storageKeys.classLocked);
+        if (locked) storage.setItem(sessionKeys.classLocked, '1');
+        else storage.removeItem(sessionKeys.classLocked);
       } catch {
         // 무시
       }
     },
+
+    // --- 테스트 진행 초안(탭 세션 동안만) ---
+    loadTestProgress() {
+      return normalizeTestProgress(parseJson(storage.getItem(sessionKeys.testProgress)));
+    },
+    saveTestProgress(answers: TestAnswers, index: number, now: number = Date.now()): void {
+      const normalized = normalizeTestProgress({ answers, index, updatedAt: now }, now);
+      try {
+        if (normalized) {
+          storage.setItem(sessionKeys.testProgress, JSON.stringify(normalized));
+        } else {
+          storage.removeItem(sessionKeys.testProgress);
+        }
+      } catch {
+        // 무시
+      }
+    },
+    clearTestProgress(): void {
+      try {
+        storage.removeItem(sessionKeys.testProgress);
+      } catch {
+        // 무시
+      }
+    },
+
+    // --- 실시간 방(교사·학생 공통, 탭 세션 동안만) ---
+    loadLiveRoom(): LiveRoomSession | null {
+      const parsed = parseJson(storage.getItem(sessionKeys.liveRoom));
+      if (!isRecord(parsed)) return null;
+      if (!isValidRoomCode(parsed.code)) return null;
+      if (typeof parsed.hostToken !== 'string' || !/^[a-z0-9]{16,128}$/.test(parsed.hostToken)) {
+        return null;
+      }
+      return {
+        code: parsed.code,
+        hostToken: parsed.hostToken,
+        expiresAt: typeof parsed.expiresAt === 'string' ? parsed.expiresAt : null,
+      };
+    },
+    saveLiveRoom(room: LiveRoomSession | null): void {
+      try {
+        if (!room) {
+          storage.removeItem(sessionKeys.liveRoom);
+          return;
+        }
+        storage.setItem(sessionKeys.liveRoom, JSON.stringify(room));
+      } catch {
+        // 무시
+      }
+    },
+    loadLiveJoinCode(): string | null {
+      const code = storage.getItem(sessionKeys.liveJoinCode);
+      return isValidRoomCode(code) ? code : null;
+    },
+    saveLiveJoinCode(code: string | null): void {
+      try {
+        if (code && isValidRoomCode(code)) storage.setItem(sessionKeys.liveJoinCode, code);
+        else storage.removeItem(sessionKeys.liveJoinCode);
+      } catch {
+        // 무시
+      }
+    },
+    loadLiveVoterId(): string | null {
+      const id = storage.getItem(sessionKeys.liveVoterId);
+      return typeof id === 'string' && /^[a-f0-9]{8,64}$/.test(id) ? id : null;
+    },
+    saveLiveVoterId(id: string): void {
+      try {
+        if (/^[a-f0-9]{8,64}$/.test(id)) storage.setItem(sessionKeys.liveVoterId, id);
+      } catch {
+        // 무시
+      }
+    },
+    loadLiveSubmitted(): boolean {
+      return storage.getItem(sessionKeys.liveSubmitted) === '1';
+    },
+    saveLiveSubmitted(submitted: boolean): void {
+      try {
+        if (submitted) storage.setItem(sessionKeys.liveSubmitted, '1');
+        else storage.removeItem(sessionKeys.liveSubmitted);
+      } catch {
+        // 무시
+      }
+    },
+    /** 다음 학생을 위해 익명 투표자 ID와 제출 표시를 새로 시작한다. */
+    resetLiveVoter(): void {
+      try {
+        storage.removeItem(sessionKeys.liveVoterId);
+        storage.removeItem(sessionKeys.liveSubmitted);
+      } catch {
+        // 무시
+      }
+    },
+
     clearAll(): void {
-      for (const key of [storageKeys.session, storageKeys.classLocked]) {
+      for (const key of Object.values(sessionKeys)) {
         try {
           storage.removeItem(key);
         } catch {

@@ -44,6 +44,16 @@ const BANNED_WORDS = [
   '적성',
 ];
 
+// 언어별 검증 규칙. 새 언어를 추가할 때는 content.<locale>.json과 함께 이 표에 규칙을 더한다.
+const LANGUAGE_RULES = {
+  ko: {
+    label: '한국어',
+    sentenceEnding: /(요|다)[.!]?$/,
+  },
+};
+const CONTENT_LOCALE = 'ko';
+const sentenceEnding = LANGUAGE_RULES[CONTENT_LOCALE].sentenceEnding;
+
 const errors = [];
 const isRecord = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const len = (value) => [...String(value ?? '').trim()].length;
@@ -107,6 +117,7 @@ function validate(pack) {
     if (questions.length !== 9) errors.push('questions: 문항은 정확히 9개여야 합니다.');
     const perAxis = Object.fromEntries(AXES.map((axis) => [axis, { positive: 0, reverse: 0 }]));
     const texts = new Set();
+    const easyTexts = new Set();
     questions.forEach((question, index) => {
       const where = `questions[${index}]`;
       if (!isRecord(question)) {
@@ -119,11 +130,28 @@ function validate(pack) {
       if (!['positive', 'reverse'].includes(question.direction))
         errors.push(`${where}.direction: positive/reverse여야 합니다.`);
       checkText(`${where}.text`, question.text, 12, 45);
+      const normalized =
+        typeof question.text === 'string' ? question.text.replace(/\s+/g, ' ').trim() : '';
       if (typeof question.text === 'string') {
-        const normalized = question.text.replace(/\s+/g, ' ').trim();
         if (texts.has(normalized)) errors.push(`${where}.text: 문항이 중복되었습니다.`);
         texts.add(normalized);
         if (/[?？]$/.test(normalized)) errors.push(`${where}.text: 평서문으로 써 주세요.`);
+      }
+      // 쉬운 말 문항: 원문과 다른 더 쉬운 평서문이어야 한다.
+      checkText(`${where}.easyText`, question.easyText, 8, 45);
+      if (typeof question.easyText === 'string') {
+        const normalizedEasy = question.easyText.replace(/\s+/g, ' ').trim();
+        if (normalizedEasy === normalized) {
+          errors.push(`${where}.easyText: 원문과 다른 쉬운 말로 써 주세요.`);
+        }
+        if (easyTexts.has(normalizedEasy)) {
+          errors.push(`${where}.easyText: 쉬운 말 문항이 중복되었습니다.`);
+        }
+        easyTexts.add(normalizedEasy);
+        if (/[?？]$/.test(normalizedEasy)) errors.push(`${where}.easyText: 평서문으로 써 주세요.`);
+        if (!sentenceEnding.test(normalizedEasy)) {
+          errors.push(`${where}.easyText: 맺음말로 끝내 주세요.`);
+        }
       }
       if (
         perAxis[question.axis] &&
@@ -192,7 +220,7 @@ function validate(pack) {
         }
         container[key].forEach((item, itemIndex) => {
           checkText(`${baseWhere}.${key}[${itemIndex}]`, item, min, max);
-          if (typeof item === 'string' && !/(요|다)[.!]?$/.test(item.trim())) {
+          if (typeof item === 'string' && !sentenceEnding.test(item.trim())) {
             errors.push(`${baseWhere}.${key}[${itemIndex}]: 맺음말로 끝내 주세요.`);
           }
         });

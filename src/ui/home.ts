@@ -1,6 +1,8 @@
 import { store } from '../app/store';
+import { daysUntilClassReview, isClassExperimentDue } from '../domain/class-experiment';
 import { contentPack, getType, getTypeOrNull } from '../domain/content';
 import { daysUntilDue, isExperimentDue, pickReminderExperiment } from '../domain/experiments';
+import { type AxisTrend, buildScoreTrend } from '../domain/trend';
 import type { CardTheme, TypeCode } from '../domain/types';
 import { announce, escapeHtml, formatDateKo, query } from './dom';
 import { type IconName, icon } from './icons';
@@ -75,6 +77,60 @@ function sampleCardHtml(sample: SampleSpec): string {
   </div>`;
 }
 
+/** 지난 결과 3축 점수 변화를 작은 선 그래프 3개로 그린다. (높이 = 왼쪽 아침·계획·함께 기준 0~9점) */
+function trendPanelHtml(trend: AxisTrend[]): string {
+  const width = 220;
+  const height = 76;
+  const padX = 18;
+  const padTop = 18;
+  const padBottom = 18;
+  const plotHeight = height - padTop - padBottom;
+  const baseline = padTop + plotHeight;
+
+  const charts = trend
+    .map((item) => {
+      const count = item.points.length;
+      const stepX = count > 1 ? (width - padX * 2) / (count - 1) : 0;
+      const coords = item.points.map((point, index) => ({
+        x: padX + index * stepX,
+        y: padTop + plotHeight * (1 - point.score / 9),
+        point,
+      }));
+      const polyline = coords
+        .map((coord) => `${coord.x.toFixed(1)},${coord.y.toFixed(1)}`)
+        .join(' ');
+      const dots = coords
+        .map(
+          (coord) =>
+            `<circle cx="${coord.x.toFixed(1)}" cy="${coord.y.toFixed(1)}" r="4"></circle>
+             <text x="${coord.x.toFixed(1)}" y="${Math.max(11, coord.y - 8).toFixed(1)}" text-anchor="middle">${coord.point.score}</text>`,
+        )
+        .join('');
+      const summary = `${item.highLabel}·${item.lowLabel} 점수: ${item.points.map((point) => `${point.score}점`).join(' → ')}. 최근 결과는 ${item.points[count - 1].text}예요.`;
+      const latest = item.points[count - 1];
+      return `<figure class="trend-card" data-testid="trend-${item.axis}">
+        <figcaption class="trend-card-head">
+          <span class="trend-card-axis"><strong>${escapeHtml(item.highLabel)}</strong><span aria-hidden="true"> ↔ </span><strong>${escapeHtml(item.lowLabel)}</strong></span>
+          <span class="trend-card-latest">${escapeHtml(latest.text)}</span>
+        </figcaption>
+        <svg class="trend-svg" viewBox="0 0 ${width} ${height}" aria-hidden="true" focusable="false">
+          <line class="trend-baseline" x1="${padX - 6}" y1="${baseline}" x2="${width - padX + 6}" y2="${baseline}"></line>
+          <polyline class="trend-line" points="${polyline}"></polyline>
+          <g class="trend-dots">${dots}</g>
+        </svg>
+        <figcaption class="trend-card-ends" aria-hidden="true"><span>${escapeHtml(item.highLabel)} 쪽이 높아요</span><span>${escapeHtml(item.lowLabel)} 쪽이 높아요</span></figcaption>
+        <p class="sr-only">${escapeHtml(summary)}</p>
+      </figure>`;
+    })
+    .join('');
+
+  return `<section class="trend-panel" data-testid="trend-panel" aria-labelledby="trend-title">
+    <h3 class="trend-title" id="trend-title">${icon('chart')}<span>세 축 변화</span></h3>
+    <p class="trend-note">오래된 결과에서 최근 순서로 이어요. 높이가 높을수록 왼쪽(아침·계획·함께) 성향이에요. 점수 변화는 성장·퇴보가 아니에요.</p>
+    <div class="trend-grid">${charts}</div>
+  </section>`;
+}
+
 export function openPastResultsDialog(): void {
   const dialog = document.createElement('dialog');
   dialog.className = 'modal past-modal';
@@ -145,6 +201,13 @@ export function openPastResultsDialog(): void {
     intro.textContent =
       '최근 5개까지 이 기기에 저장돼요. 유형 코드·세 축 점수·날짜만 남고, 고른 답변은 저장하지 않아요.';
     body.appendChild(intro);
+
+    const trend = buildScoreTrend(results);
+    if (trend) {
+      const trendWrap = document.createElement('div');
+      trendWrap.innerHTML = trendPanelHtml(trend);
+      if (trendWrap.firstElementChild) body.appendChild(trendWrap.firstElementChild);
+    }
 
     const list = document.createElement('ul');
     list.className = 'past-list';
@@ -243,6 +306,12 @@ export function renderHome(root: HTMLElement): () => void {
   const reminderDue = reminder ? isExperimentDue(reminder) : false;
   const reminderType = reminder ? getTypeOrNull(reminder.typeCode) : null;
   const reminderDays = reminder ? Math.max(0, daysUntilDue(reminder)) : 0;
+  const classExperiment =
+    data.classExperiment && data.classExperiment.status === 'active' ? data.classExperiment : null;
+  const classExperimentDue = classExperiment ? isClassExperimentDue(classExperiment) : false;
+  const classExperimentDays = classExperiment
+    ? Math.max(0, daysUntilClassReview(classExperiment))
+    : 0;
 
   root.innerHTML = `
     <div class="page home-page">
@@ -273,6 +342,9 @@ export function renderHome(root: HTMLElement): () => void {
               ${icon('book')}<span>실험 노트</span>
               <span class="count-badge count-badge--soft" aria-hidden="true" data-experiment-badge>${activeExperiments.length}</span>
               <span class="sr-only" data-experiment-count-label>${activeExperiments.length}개 진행 중</span>
+            </a>
+            <a class="btn btn-ghost btn-lg hero-note-btn" href="#/exam-routine" data-testid="open-exam-routine">
+              ${icon('calendar')}<span>시험 기간 루틴</span>
             </a>
           </div>
           <p class="privacy-note">${icon('lock')}<span>이름·학교·연락처는 묻지 않아요. 모든 기록은 이 기기에만 저장돼요.</span></p>
@@ -337,6 +409,11 @@ export function renderHome(root: HTMLElement): () => void {
             손들기 빠른 집계로 유형을 세거나, 기기를 돌려가며 학생이 결과 화면에서 익명으로 추가할 수 있어요.
             나온 분포로 “우리 반에 어떤 공부 환경이 필요할까?”를 함께 이야기해 봐요.
           </p>
+          ${
+            classExperiment
+              ? `<p class="teacher-experiment" data-testid="home-class-experiment">${icon('target')}<span><strong>이번 주 우리 반 환경 실험:</strong> ${escapeHtml(classExperiment.text)} · ${classExperimentDue ? '돌아볼 시간이에요' : `D-${classExperimentDays}`}</span></p>`
+              : ''
+          }
           <p class="teacher-privacy">${icon('lock')}<span>이름·답변·점수는 모으지 않고 유형 카운트만 이 기기에 저장해요.</span></p>
         </div>
         <div class="teacher-band-action">
@@ -346,6 +423,8 @@ export function renderHome(root: HTMLElement): () => void {
           </a>
         </div>
       </section>
+
+      <p class="home-disclaimer" data-testid="home-disclaimer">${icon('info')}<span><strong>재미로 보는 공부 습관 힌트예요.</strong> 학습 능력·성격·진로 적성을 진단하는 검사가 아니며, 결과를 성적·행동 평가에 쓰지 않아요.</span></p>
     </div>
   `;
 

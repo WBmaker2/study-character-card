@@ -58,14 +58,18 @@ async function main() {
     errors.push('빌드된 index.html에 Content-Security-Policy 메타 태그가 없습니다.');
   }
   const decodedHtml = html.replace(/&#39;/g, "'").replace(/&quot;/g, '"');
-  for (const directive of [
-    "default-src 'self'",
-    "script-src 'self'",
-    "style-src 'self'",
-    "connect-src 'none'",
-  ]) {
+  for (const directive of ["default-src 'self'", "script-src 'self'", "style-src 'self'"]) {
     if (!decodedHtml.includes(directive)) errors.push(`CSP에 "${directive}" 지시문이 없습니다.`);
   }
+  // 기본 빌드는 connect-src 'none'(네트워크 요청 0건).
+  // 실시간 방을 설정한 빌드(VITE_SUPABASE_URL)만 'self' + https Supabase origin 하나를 허용한다.
+  const connectNone = decodedHtml.includes("connect-src 'none'");
+  const connectScoped = /connect-src 'self' https:\/\/[a-z0-9.-]+/.test(decodedHtml);
+  if (!connectNone && !connectScoped) {
+    errors.push("CSP connect-src가 'none'이거나 'self'와 https Supabase origin만 허용해야 합니다.");
+  }
+  if (connectNone) console.log("네트워크 모드: 기본(connect-src 'none', 요청 0건)");
+  else console.log('네트워크 모드: 실시간 방 설정됨(connect-src 제한 허용)');
   // OG/Twitter 메타 태그와 canonical은 운영 주소를 절대 URL로 적으므로 검사에서 제외하고,
   // 실제로 브라우저가 불러오는 자원(src/href)에 외부 URL이 없는지 확인한다.
   const resourceHtml = html
@@ -106,6 +110,7 @@ async function main() {
     'sw.js',
     'manifest.webmanifest',
     'og-image.png',
+    'app-qr.svg',
     'robots.txt',
     'sitemap.xml',
     'icons/icon-192.png',

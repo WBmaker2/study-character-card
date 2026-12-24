@@ -1,11 +1,12 @@
 import { navigate } from '../app/router';
 import { store } from '../app/store';
 import { compareResults, findPreviousResult, type ResultComparison } from '../domain/comparison';
-import { contentPack, getTypeCopy, getTypeOrNull } from '../domain/content';
+import { contentPack, getType, getTypeCopy, getTypeOrNull } from '../domain/content';
 import { totalParticipants } from '../domain/distribution';
 import { daysUntilDue, isExperimentDue } from '../domain/experiments';
 import { validateNickname } from '../domain/nickname';
 import { readAllAxes } from '../domain/scoring';
+import { decodeResultShare, type SharedResult } from '../domain/share-code';
 import {
   CARD_THEME_LABELS,
   CARD_THEMES,
@@ -16,6 +17,7 @@ import {
   TONES,
   type Tone,
 } from '../domain/types';
+import { createLiveRoomClient, getLiveRoomAvailability } from '../realtime/room';
 import { announce, escapeHtml, formatDateKo, query } from './dom';
 import { icon } from './icons';
 import {
@@ -27,6 +29,7 @@ import {
   setupCardFit,
 } from './result-card';
 import { canShareImage, copyTextSummary, saveCardPng, shareCardImage } from './share';
+import { openResultShareDialog } from './share-qr-dialog';
 import { toast } from './toast';
 
 interface ResultView {
@@ -34,6 +37,7 @@ interface ResultView {
   type: CharacterType;
   isActive: boolean;
   isHistory: boolean;
+  isShared: boolean;
 }
 
 const THEME_DESCRIPTIONS: Record<CardTheme, string> = {
@@ -48,17 +52,32 @@ const THEME_SWATCHES: Record<CardTheme, [string, string]> = {
   forest: ['#EDF5EC', '#1F6A48'],
 };
 
-type ResolvedView = ResultView | 'not-found' | 'empty' | { oldVersion: TestResult };
+type ResolvedView =
+  | ResultView
+  | 'not-found'
+  | 'empty'
+  | 'invalid-share'
+  | { oldVersion: TestResult }
+  | { shared: SharedResult };
 
-function resolveView(at: number | null): ResolvedView {
+function resolveView(at: number | null, sharedCode?: string | null): ResolvedView {
   const data = store.get();
+
+  // QR·링크로 전달받은 카드 (#/result?d=...)
+  if (sharedCode !== undefined && sharedCode !== null) {
+    const decoded = decodeResultShare(sharedCode);
+    if (!decoded) return 'invalid-share';
+    const type = getTypeOrNull(decoded.result.typeCode);
+    if (!type) return 'invalid-share';
+    return { shared: decoded };
+  }
 
   if (at !== null) {
     const saved = data.results.find((item) => item.answeredAt === at);
     if (!saved) return 'not-found';
     const type = getTypeOrNull(saved.typeCode);
     if (!type || saved.contentVersion !== contentPack.version) return { oldVersion: saved };
-    return { result: saved, type, isActive: false, isHistory: true };
+    return { result: saved, type, isActive: false, isHistory: true, isShared: false };
   }
 
   const active = data.activeSession;
@@ -67,7 +86,7 @@ function resolveView(at: number | null): ResolvedView {
     if (!type || active.result.contentVersion !== contentPack.version) {
       return { oldVersion: active.result };
     }
-    return { result: active.result, type, isActive: true, isHistory: false };
+    return { result: active.result, type, isActive: true, isHistory: false, isShared: false };
   }
 
   // 현재 결과 세션이 없으면 지난 결과를 임의로 보여 주지 않는다.
@@ -78,22 +97,26 @@ function resolveView(at: number | null): ResolvedView {
 
 function renderFallback(
   root: HTMLElement,
-  kind: 'empty' | 'not-found' | 'old-version',
+  kind: 'empty' | 'not-found' | 'old-version' | 'invalid-share',
   oldResult?: TestResult,
 ): void {
   const saved = oldResult ?? store.get().results[0];
   const heading =
     kind === 'old-version'
       ? '지난 결과는 이전 버전이에요'
-      : kind === 'not-found'
-        ? '지난 결과를 찾을 수 없어요'
-        : '표시할 결과 카드가 없어요';
+      : kind === 'invalid-share'
+        ? '전달받은 카드를 읽을 수 없어요'
+        : kind === 'not-found'
+          ? '지난 결과를 찾을 수 없어요'
+          : '표시할 결과 카드가 없어요';
   const message =
     kind === 'old-version'
       ? `이 결과는 예전 버전의 카드예요.${saved ? ` (${saved.typeCode} · ${formatDateKo(saved.answeredAt)})` : ''} 지금 버전으로 다시 테스트하면 새 카드를 만들 수 있어요.`
-      : kind === 'not-found'
-        ? '이 기기에 저장된 결과 중에서 찾지 못했어요. 새로 테스트해 볼까요?'
-        : '테스트를 마치면 결과 카드가 여기에 나타나요. 지난 결과는 홈의 지난 결과 보기에서 열 수 있어요.';
+      : kind === 'invalid-share'
+        ? '링크가 잘렸거나 오래된 카드일 수 있어요. 링크를 다시 받거나 새로 테스트해 카드를 만들어 보세요.'
+        : kind === 'not-found'
+          ? '이 기기에 저장된 결과 중에서 찾지 못했어요. 새로 테스트해 볼까요?'
+          : '테스트를 마치면 결과 카드가 여기에 나타나요. 지난 결과는 홈의 지난 결과 보기에서 열 수 있어요.';
 
   root.innerHTML = `
     <div class="page result-page">
@@ -155,31 +178,52 @@ function comparisonPanelHtml(comparison: ResultComparison): string {
   </section>`;
 }
 
-export function renderResult(root: HTMLElement, options: { at?: number | null } = {}): () => void {
+export function renderResult(
+  root: HTMLElement,
+  options: { at?: number | null; sharedCode?: string | null } = {},
+): () => void {
   const at = options.at ?? null;
-  const view = resolveView(at);
+  const view = resolveView(at, options.sharedCode);
 
   if (typeof view === 'object' && 'oldVersion' in view) {
     renderFallback(root, 'old-version', view.oldVersion);
     return () => {};
   }
-  if (view === 'not-found' || view === 'empty') {
+  if (typeof view === 'object' && 'shared' in view) {
+    return renderResultView(root, {
+      result: view.shared.result,
+      type: getTypeOrNull(view.shared.result.typeCode) ?? getType(view.shared.result.typeCode),
+      isActive: false,
+      isHistory: false,
+      isShared: true,
+      shared: view.shared,
+    });
+  }
+  if (view === 'not-found' || view === 'empty' || view === 'invalid-share') {
     renderFallback(root, view);
     return () => {};
   }
 
-  const { result, type, isActive, isHistory } = view;
+  return renderResultView(root, view);
+}
+
+function renderResultView(
+  root: HTMLElement,
+  view: ResultView & { shared?: SharedResult },
+): () => void {
+  const { result, type, isActive, isHistory, isShared } = view;
   const data = store.get();
-  let theme: CardTheme = data.settings.theme;
-  let tone: Tone = data.settings.tone;
+  let theme: CardTheme = view.shared ? view.shared.theme : data.settings.theme;
+  let tone: Tone = view.shared ? view.shared.tone : data.settings.tone;
   // 지난 결과에는 이전에 쓰던 별명을 붙이지 않는다. (기기 공유 시 다른 학생의 별명이 섞이지 않도록)
-  let nickname = isHistory ? '' : data.settings.nickname;
+  // 전달받은 카드는 링크에 담겨 온 별명·테마·말투를 그대로 보여 준다.
+  let nickname = view.shared ? view.shared.nickname : isHistory ? '' : data.settings.nickname;
   let showDate = true;
   let panelMessage: { tone: 'info' | 'error'; text: string } | null = null;
   let saveBusy = false;
   let shareBusy = false;
 
-  const previousResult = findPreviousResult(result, data.results);
+  const previousResult = isShared ? null : findPreviousResult(result, data.results);
   const comparison = previousResult ? compareResults(previousResult, result) : null;
   const initialCopy = getTypeCopy(type, tone);
 
@@ -204,13 +248,21 @@ export function renderResult(root: HTMLElement, options: { at?: number | null } 
     </label>`;
   }).join('');
 
+  const modeLabel = isActive ? 'active' : isHistory ? 'history' : 'shared';
+  const eyebrowStamp = isShared ? '전달받은 카드' : isHistory ? '지난 카드' : '카드 완성';
+  const eyebrowNote = isShared
+    ? '다른 기기에서 옮김'
+    : isHistory
+      ? '이 기기에 저장됨'
+      : '오늘의 공부 캐릭터';
+
   root.innerHTML = `
-    <div class="page result-page" data-result-mode="${isActive ? 'active' : 'history'}" data-tone="${tone}">
+    <div class="page result-page" data-result-mode="${modeLabel}" data-tone="${tone}">
       <header class="result-head">
         <div class="result-head-copy">
           <p class="eyebrow">
-            <span class="eyebrow-stamp eyebrow-stamp--blue">${isHistory ? '지난 카드' : '카드 완성'}</span>
-            <span>${isHistory ? '이 기기에 저장됨' : '오늘의 공부 캐릭터'}</span>
+            <span class="eyebrow-stamp eyebrow-stamp--blue">${eyebrowStamp}</span>
+            <span>${eyebrowNote}</span>
           </p>
           <h1 class="result-title" id="result-title" tabindex="-1" data-testid="result-title">
             <span class="result-code">${escapeHtml(type.code)}</span>
@@ -283,6 +335,9 @@ export function renderResult(root: HTMLElement, options: { at?: number | null } 
                     </button>`
                   : ''
               }
+              <button class="btn btn-secondary" id="share-qr" type="button" data-testid="share-qr">
+                <span class="btn-icon">${icon('qr')}</span><span class="btn-label">QR로 옮기기</span>
+              </button>
             </div>
             <a class="btn btn-ghost btn-block" id="retake-btn" href="#/test" data-testid="retake">
               ${icon('refresh')}<span>다시 하기</span>
@@ -308,6 +363,7 @@ export function renderResult(root: HTMLElement, options: { at?: number | null } 
               <tbody>${axisTableRows(result)}</tbody>
             </table>
             <p class="panel-note">${escapeHtml(contentPack.disclaimer)} 오늘 컨디션이나 상황에 따라 결과가 달라질 수 있어요. 점수는 나를 평가하는 값이 아니에요.</p>
+            <a class="text-link result-exam-link" href="#/exam-routine?type=${escapeHtml(result.typeCode)}" data-testid="open-exam-routine">${icon('calendar')}<span>시험 기간 루틴 카드 보기</span></a>
           </section>
 
           ${
@@ -319,6 +375,11 @@ export function renderResult(root: HTMLElement, options: { at?: number | null } 
                     <span class="btn-icon" data-class-add-icon></span><span class="btn-label" data-class-add-label>우리 반 분포에 익명으로 추가</span>
                   </button>
                   <p class="class-add-status" id="class-add-status" data-testid="class-add-status" role="status"></p>
+                  <div class="live-submit-area" data-live-submit-area hidden>
+                    <p class="panel-text">여러 기기 실시간 방(<strong data-live-room-code></strong>)에 이 카드의 유형(<strong>${escapeHtml(type.code)}</strong>)만 익명으로 보내요. 이름·점수·답변은 보내지 않아요.</p>
+                    <button class="btn btn-secondary btn-block" id="live-submit" type="button" data-testid="live-submit"><span class="btn-label">실시간 분포에 익명으로 보내기</span></button>
+                    <p class="class-add-status" id="live-submit-status" data-testid="live-submit-status" role="status"></p>
+                  </div>
                   <div class="class-add-links">
                     <a class="text-link" href="#/class" data-testid="result-go-class">우리 반 분포 보기${icon('arrowRight')}</a>
                     <button class="btn btn-secondary btn-next-student btn-pulse" id="next-student" type="button" data-testid="next-student" hidden>
@@ -327,7 +388,11 @@ export function renderResult(root: HTMLElement, options: { at?: number | null } 
                   </div>
                 </section>`
               : `<section class="panel panel--past">
-                  <p class="panel-past-text">${icon('calendar')}<span>지난 결과 카드예요. 학급 분포에는 새 테스트 결과 화면에서만 익명으로 추가할 수 있어요.</span></p>
+                  <p class="panel-past-text">${icon('calendar')}<span>${
+                    isShared
+                      ? '다른 기기에서 전달받은 카드예요. 학급 분포에는 새 테스트 결과 화면에서만 익명으로 추가할 수 있어요.'
+                      : '지난 결과 카드예요. 학급 분포에는 새 테스트 결과 화면에서만 익명으로 추가할 수 있어요.'
+                  }</span></p>
                 </section>`
           }
         </aside>
@@ -565,6 +630,10 @@ export function renderResult(root: HTMLElement, options: { at?: number | null } 
     }
   });
 
+  query<HTMLButtonElement>(root, '#share-qr').addEventListener('click', () => {
+    openResultShareDialog({ result, theme, tone, nickname });
+  });
+
   const shareBtn = root.querySelector<HTMLButtonElement>('#share-card');
   if (shareBtn) {
     shareBtn.addEventListener('click', async () => {
@@ -596,6 +665,73 @@ export function renderResult(root: HTMLElement, options: { at?: number | null } 
     const toggleLabel = query<HTMLElement>(root, '[data-class-add-label]');
     const statusEl = query<HTMLElement>(root, '#class-add-status');
     const nextBtn = query<HTMLButtonElement>(root, '#next-student');
+
+    const availability = getLiveRoomAvailability();
+    const liveArea = root.querySelector<HTMLElement>('[data-live-submit-area]');
+    const liveCodeEl = root.querySelector<HTMLElement>('[data-live-room-code]');
+    const liveBtn = root.querySelector<HTMLButtonElement>('#live-submit');
+    const liveStatusEl = root.querySelector<HTMLElement>('#live-submit-status');
+    const liveCode = store.get().liveJoinCode;
+    let liveBusy = false;
+    let liveMessage = '';
+    let liveMessageTone: 'info' | 'error' = 'info';
+
+    const syncLivePanel = () => {
+      if (!liveArea || !liveBtn || !liveStatusEl) return;
+      const enabled = availability.available && Boolean(liveCode);
+      liveArea.hidden = !enabled;
+      if (!enabled || !availability.available || !liveCode) return;
+      if (liveCodeEl) liveCodeEl.textContent = liveCode;
+      const submitted = store.get().liveSubmitted;
+      liveBtn.disabled = submitted || liveBusy;
+      const label = liveBtn.querySelector<HTMLElement>('.btn-label');
+      if (label) {
+        label.textContent = submitted
+          ? '보냈어요'
+          : liveBusy
+            ? '보내는 중…'
+            : '실시간 분포에 익명으로 보내기';
+      }
+      liveStatusEl.classList.toggle(
+        'is-error',
+        !submitted && liveMessageTone === 'error' && Boolean(liveMessage),
+      );
+      liveStatusEl.textContent = submitted
+        ? '이 카드를 실시간 분포에 익명으로 보냈어요.'
+        : liveMessage;
+    };
+
+    liveBtn?.addEventListener('click', async () => {
+      if (!availability.available || !liveCode || liveBusy) return;
+      liveBusy = true;
+      liveMessage = '';
+      liveMessageTone = 'info';
+      syncLivePanel();
+      const voterId = store.getOrCreateLiveVoterId();
+      const client = createLiveRoomClient(availability);
+      const outcome = await client.submit(liveCode, voterId, result.typeCode);
+      liveBusy = false;
+      if (outcome.ok) {
+        store.markLiveSubmitted(true);
+        liveMessage = '';
+        toast('실시간 분포에 익명으로 보냈어요.', 'success');
+        announce(
+          `실시간 분포에 ${type.name} 유형을 익명으로 보냈어요. 지금까지 ${outcome.participants}명이 보냈어요.`,
+        );
+      } else if (outcome.reason === 'duplicate') {
+        store.markLiveSubmitted(true);
+        liveMessage = '';
+      } else if (outcome.reason === 'closed' || outcome.reason === 'not-found') {
+        liveMessageTone = 'error';
+        liveMessage = '방이 닫혔거나 만료됐어요. 한 기기 집계로 계속할 수 있어요.';
+        toast('실시간 방이 닫혀 있어요. 한 기기 집계로 계속해 주세요.', 'error');
+      } else {
+        liveMessageTone = 'error';
+        liveMessage = '보내지 못했어요. 연결을 확인하거나 한 기기 집계로 계속해 주세요.';
+        toast('실시간 분포로 보내지 못했어요.', 'error');
+      }
+      syncLivePanel();
+    });
 
     const syncClassPanel = () => {
       const active = store.get().activeSession;
@@ -661,6 +797,7 @@ export function renderResult(root: HTMLElement, options: { at?: number | null } 
     nextBtn.addEventListener('click', () => {
       // 다음 학생을 위해 현재 결과 세션과 지난 학생의 별명을 지운다. 학급 카운트는 유지한다.
       store.clearActiveSession();
+      store.resetLiveVoter();
       try {
         store.updateSettings({ nickname: '' });
       } catch {
@@ -670,8 +807,10 @@ export function renderResult(root: HTMLElement, options: { at?: number | null } 
     });
 
     syncClassPanel();
+    syncLivePanel();
     stopClassSync = store.subscribe(() => {
       syncClassPanel();
+      syncLivePanel();
       // 글자 크기 설정이 바뀌면 카드 높이가 달라지므로 다시 맞춘다.
       window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
     });

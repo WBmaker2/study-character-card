@@ -23,54 +23,63 @@
   },
   "questions": [
     {
+      "easyText": "아침에 일어나면 공부가 더 잘돼요.",
       "id": "q1",
       "axis": "morning",
       "text": "나는 아침에 일어나면 공부가 더 잘된다.",
       "direction": "positive"
     },
     {
+      "easyText": "밤늦게까지 공부하는 게 더 편해요.",
       "id": "q2",
       "axis": "morning",
       "text": "나는 밤늦게까지 공부하는 게 더 편하다.",
       "direction": "reverse"
     },
     {
+      "easyText": "시험 전날에도 아침 일찍 일어나요.",
       "id": "q3",
       "axis": "morning",
       "text": "시험 전날도 아침 일찍 일어나 준비하는 편이다.",
       "direction": "positive"
     },
     {
+      "easyText": "공부를 시작하기 전에 할 일을 적어요.",
       "id": "q4",
       "axis": "planner",
       "text": "공부를 시작하기 전에 할 일을 순서대로 적는다.",
       "direction": "positive"
     },
     {
+      "easyText": "세운 계획은 꼭 지키려고 해요.",
       "id": "q5",
       "axis": "planner",
       "text": "계획을 세우면 꼭 지키려고 노력한다.",
       "direction": "positive"
     },
     {
+      "easyText": "무엇을 할지 그때그때 정하는 게 좋아요.",
       "id": "q6",
       "axis": "planner",
       "text": "나는 즉흥적으로 무엇을 할지 정하는 게 더 좋다.",
       "direction": "reverse"
     },
     {
+      "easyText": "친구와 같이 공부하면 더 집중돼요.",
       "id": "q7",
       "axis": "together",
       "text": "친구와 함께 공부하면 더 집중이 잘된다.",
       "direction": "positive"
     },
     {
+      "easyText": "혼자 조용한 곳에서 공부하면 집중돼요.",
       "id": "q8",
       "axis": "together",
       "text": "혼자 조용한 공간에서 공부할 때 집중이 잘된다.",
       "direction": "reverse"
     },
     {
+      "easyText": "모둠으로 같이 하면 아이디어가 더 잘 떠올라요.",
       "id": "q9",
       "axis": "together",
       "text": "모둠으로 함께 과제를 하면 아이디어가 더 잘 떠오른다.",

@@ -1,0 +1,64 @@
+/* ==========================================================================
+   v1.1.0 고대비 · 강제 색상
+   ========================================================================== */
+
+@media (prefers-contrast: more) {
+  :root {
+    --ink-soft: #241f16;
+    --ink-muted: #3a3326;
+    --line-soft: rgba(28, 26, 21, 0.55);
+    --line-faint: rgba(28, 26, 21, 0.35);
+  }
+
+  body {
+    background-image: none;
+  }
+
+  .home-page::before,
+  .home-page::after,
+  .test-page::before,
+  .test-page::after,
+  .class-page::before,
+  .card-face::before {
+    display: none;
+  }
+
+  .btn,
+  .panel,
+  .card-face,
+  .option-body,
+  .theme-option-body,
+  .type-chip,
+  .text-input,
+  .stepper-input,
+  .stepper-btn {
+    border-width: 2px;
+  }
+
+  .btn-secondary,
+  .btn-ghost:hover {
+    background: #ffffff;
+  }
+}
+
+@media (forced-colors: active) {
+  .option-input:checked + .option-body,
+  .theme-input:checked + .theme-option-body,
+  .segmented-option input:checked + span {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  .axis-fill,
+  .split-seg--high,
+  .split-seg--low,
+  .type-row-fill,
+  .participation-fill {
+    forced-color-adjust: none;
+  }
+
+  .btn-pulse::after {
+    display: none !important;
+  }
+}
+

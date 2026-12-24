@@ -1,0 +1,97 @@
+/* ==========================================================================
+   v1.1.0 반응형
+   ========================================================================== */
+
+@media (max-width: 900px) {
+  .experiments-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .quick-steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lesson-flow-grid,
+  .conversation-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .experiment-reminder {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .experiment-reminder-icon {
+    width: 44px;
+    height: 44px;
+  }
+
+  .experiment-reminder-copy {
+    flex-basis: calc(100% - 60px);
+  }
+
+  .experiment-reminder-btn {
+    width: 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  .class-head-actions {
+    justify-content: flex-start;
+  }
+
+  .experiments-head {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .experiments-home-link {
+    align-self: flex-start;
+  }
+
+  .compare-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 4px;
+  }
+
+  .compare-axis {
+    grid-column: 1;
+  }
+
+  .compare-scores {
+    grid-column: 2;
+    justify-self: end;
+  }
+
+  .compare-delta {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  .guide-actions {
+    justify-content: flex-end;
+  }
+
+  .print-material-btn {
+    width: 100%;
+  }
+}
+
+@media (max-width: 420px) {
+  .experiment-card {
+    padding: 16px 14px 18px;
+    border-radius: 18px;
+  }
+
+  .experiment-card-actions .btn {
+    flex: 1 1 auto;
+  }
+
+  .hero-actions .hero-note-btn {
+    width: 100%;
+    flex-basis: 100%;
+  }
+}
+

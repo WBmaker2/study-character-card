@@ -7,6 +7,8 @@ import {
   emptyTypeCounts,
   MIN_PERCENT_TOTAL,
   remainingCapacity,
+  SAMPLE_CLASS_COUNTS,
+  SAMPLE_CLASS_TOTAL,
   sanitizeCount,
   type TypeCountMap,
   toPercentages,
@@ -180,6 +182,26 @@ describe('카운트 조정과 학급 인원 규칙', () => {
     expect(classParticipationRate(data)).toBe(50);
     expect(classParticipationRate({ ...data, total: 0 })).toBeNull();
     expect(classParticipationRate({ ...data, total: 5 })).toBe(100);
+  });
+
+  it('예시 분포는 18명이고 축별 합이 전체와 같으며 설계 예시 퍼센트가 나온다', () => {
+    const sample: TypeCountMap = { ...SAMPLE_CLASS_COUNTS };
+    expect(totalParticipants(sample)).toBe(SAMPLE_CLASS_TOTAL);
+    expect(SAMPLE_CLASS_TOTAL).toBe(18);
+    const axis = axisCounts(sample, contentPack);
+    expect(axis.morning).toEqual({ high: 11, low: 7 });
+    expect(axis.planner).toEqual({ high: 9, low: 9 });
+    expect(axis.together).toEqual({ high: 9, low: 9 });
+    expect(toPercentages(sample).percents).toEqual({
+      MPS: 22,
+      MPT: 11,
+      MIS: 6,
+      MIT: 22,
+      EPS: 11,
+      EPT: 6,
+      EIS: 11,
+      EIT: 11,
+    });
   });
 
   it('sanitizeCount는 음수·소수·이상값을 안전하게 정리한다', () => {

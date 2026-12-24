@@ -1,0 +1,218 @@
+/* ==========================================================================
+   헤더 · 푸터 · 토스트
+   ========================================================================== */
+
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: var(--paper);
+  border-bottom: 1.5px solid var(--ink);
+}
+
+.header-inner {
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: 10px clamp(14px, 4vw, 28px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 800;
+  font-size: 1.0625rem;
+  letter-spacing: -0.025em;
+}
+
+.brand-mark-wrap {
+  display: inline-flex;
+  flex: none;
+}
+
+.brand-mark {
+  width: 36px;
+  height: 36px;
+  display: block;
+}
+
+.brand:hover .brand-mark {
+  transform: rotate(-4deg);
+}
+
+.brand-text {
+  white-space: nowrap;
+}
+
+.header-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1.5px solid transparent;
+  border-radius: 999px;
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 0.9375rem;
+  text-decoration: none;
+  transition: border-color 0.14s ease;
+}
+
+.nav-link:hover {
+  background: var(--sheet);
+  border-color: var(--ink);
+}
+
+/* 현재 화면 표시는 전환 없이 바로 바뀐다. (흰 글자와 코발트 배경 대비가 순간적으로 깨지지 않도록) */
+.nav-link.is-active,
+.nav-link.is-active:hover {
+  background: var(--cobalt);
+  border-color: var(--ink);
+  color: #fff;
+  transition: none;
+}
+
+.nav-icon {
+  display: inline-flex;
+}
+
+.nav-icon-btn {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease;
+}
+
+.nav-icon-btn:hover {
+  background: var(--sheet);
+  border-color: var(--ink);
+}
+
+.nav-icon-btn span {
+  display: inline-flex;
+}
+
+body[data-route="test"] .app-header,
+body[data-route="test"] .app-footer {
+  display: none;
+}
+
+#main {
+  display: block;
+  min-height: calc(100vh - 200px);
+}
+
+#main:focus-visible {
+  outline-offset: -4px;
+}
+
+.app-footer {
+  margin-top: clamp(48px, 7vw, 84px);
+  border-top: 1.5px solid var(--ink);
+  background: var(--paper);
+}
+
+.footer-inner {
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: 20px clamp(14px, 4vw, 28px) 28px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+  font-size: 0.875rem;
+  color: var(--ink-soft);
+}
+
+.footer-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 700;
+}
+
+.footer-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--coral);
+  border: 1.5px solid var(--ink);
+  flex: none;
+}
+
+.footer-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  z-index: 90;
+  max-width: min(92vw, 520px);
+  padding: 12px 18px;
+  border-radius: 14px;
+  border: 1.5px solid var(--ink);
+  background: var(--ink);
+  color: var(--sheet);
+  font-weight: 700;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  text-align: center;
+  box-shadow: 4px 4px 0 var(--cobalt);
+  transform: translate(-50%, 24px);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+}
+
+.toast.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.toast[data-tone="success"] {
+  box-shadow: 4px 4px 0 var(--leaf);
+}
+
+.toast[data-tone="error"] {
+  box-shadow: 4px 4px 0 var(--danger);
+}
+
+.page {
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: clamp(26px, 4.2vw, 54px) clamp(14px, 4vw, 28px) 0;
+}
+

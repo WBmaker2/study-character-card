@@ -1,4 +1,5 @@
 import rawContent from '../data/content.json';
+import { DEFAULT_LOCALE, LOCALE_PROFILES } from '../i18n';
 import {
   AXES,
   type Axis,
@@ -10,6 +11,8 @@ import {
   TYPE_CODES,
   type TypeCode,
 } from './types';
+
+const SENTENCE_ENDING = LOCALE_PROFILES[DEFAULT_LOCALE].sentenceEnding;
 
 export const BANNED_WORDS: readonly string[] = [
   '바보',
@@ -161,6 +164,7 @@ export function validateContentPack(pack: unknown): string[] {
       together: { positive: 0, reverse: 0 },
     };
     const seenTexts = new Set<string>();
+    const seenEasyTexts = new Set<string>();
     questions.forEach((question, index) => {
       const path = `questions[${index}]`;
       if (!isRecord(question)) {
@@ -177,12 +181,31 @@ export function validateContentPack(pack: unknown): string[] {
         errors.push(`${path}.direction: positive/reverse 중 하나여야 합니다.`);
       }
       checkText(errors, `${path}.text`, question.text, MIN_QUESTION_LENGTH, MAX_QUESTION_LENGTH);
+      const normalized =
+        typeof question.text === 'string' ? question.text.replace(/\s+/g, ' ').trim() : '';
       if (typeof question.text === 'string') {
-        const normalized = question.text.replace(/\s+/g, ' ').trim();
         if (seenTexts.has(normalized)) errors.push(`${path}.text: 문항이 중복되었습니다.`);
         seenTexts.add(normalized);
         if (/[?？]$/.test(normalized)) {
           errors.push(`${path}.text: 문항은 질문형보다 평서문으로 씁니다.`);
+        }
+      }
+      // 쉬운 말 문항: 원문과 다른 더 쉬운 평서문이어야 한다.
+      checkText(errors, `${path}.easyText`, question.easyText, 8, MAX_QUESTION_LENGTH);
+      if (typeof question.easyText === 'string') {
+        const normalizedEasy = question.easyText.replace(/\s+/g, ' ').trim();
+        if (normalizedEasy === normalized) {
+          errors.push(`${path}.easyText: 원문과 다른 쉬운 말로 써 주세요.`);
+        }
+        if (seenEasyTexts.has(normalizedEasy)) {
+          errors.push(`${path}.easyText: 쉬운 말 문항이 중복되었습니다.`);
+        }
+        seenEasyTexts.add(normalizedEasy);
+        if (/[?？]$/.test(normalizedEasy)) {
+          errors.push(`${path}.easyText: 문항은 질문형보다 평서문으로 씁니다.`);
+        }
+        if (!SENTENCE_ENDING.test(normalizedEasy)) {
+          errors.push(`${path}.easyText: 문장을 맺음말로 끝내 주세요.`);
         }
       }
       if (
@@ -267,7 +290,7 @@ export function validateContentPack(pack: unknown): string[] {
         }
         list.forEach((item, itemIndex) => {
           checkText(errors, `${basePath}.${key}[${itemIndex}]`, item, min, max);
-          if (typeof item === 'string' && !/(요|다)[.!]?$/.test(item.trim())) {
+          if (typeof item === 'string' && !SENTENCE_ENDING.test(item.trim())) {
             errors.push(`${basePath}.${key}[${itemIndex}]: 문장을 맺음말로 끝내 주세요.`);
           }
         });
@@ -320,19 +343,46 @@ export function validateContentPack(pack: unknown): string[] {
   return errors;
 }
 
-function loadContentPack(): ContentPack {
-  const errors = validateContentPack(rawContent);
+function loadContentPack(raw: unknown): ContentPack {
+  const errors = validateContentPack(raw);
   if (errors.length > 0) {
     throw new Error(`콘텐츠팩 검증 실패:\n- ${errors.join('\n- ')}`);
   }
-  return rawContent as unknown as ContentPack;
+  return raw as ContentPack;
 }
 
-export const contentPack: ContentPack = loadContentPack();
+function buildTypeMap(pack: ContentPack): Map<TypeCode, CharacterType> {
+  return new Map<TypeCode, CharacterType>(pack.types.map((type) => [type.code, type]));
+}
 
-const typeMap = new Map<TypeCode, CharacterType>(
-  contentPack.types.map((type) => [type.code, type]),
-);
+/** 기본 콘텐츠팩(앱에 포함된 원본). 학급 맞춤 문항을 되돌릴 때 기준이 된다. */
+export const defaultContentPack: ContentPack = loadContentPack(rawContent);
+
+/** 현재 활성 콘텐츠팩. 교사가 이 기기에서 학급 맞춤 문항을 적용하면 바뀐다. */
+export let contentPack: ContentPack = defaultContentPack;
+let typeMap = buildTypeMap(contentPack);
+
+export type ApplyContentResult = { ok: true } | { ok: false; errors: string[] };
+
+/** 검증을 통과한 콘텐츠팩을 활성 팩으로 적용한다. 실패하면 기존 팩을 유지한다. */
+export function applyContentPack(pack: unknown): ApplyContentResult {
+  const errors = validateContentPack(pack);
+  if (errors.length > 0) return { ok: false, errors };
+  contentPack = pack as ContentPack;
+  typeMap = buildTypeMap(contentPack);
+  return { ok: true };
+}
+
+/** 활성 콘텐츠팩을 기본 팩으로 되돌린다. */
+export function resetContentPack(): void {
+  contentPack = defaultContentPack;
+  typeMap = buildTypeMap(contentPack);
+}
+
+/** 이 기기에 학급 맞춤 콘텐츠가 적용되어 있는지. */
+export function isUsingCustomContent(): boolean {
+  return contentPack !== defaultContentPack;
+}
 
 export function isTypeCode(value: unknown): value is TypeCode {
   return typeof value === 'string' && TYPE_CODES.includes(value as TypeCode);
