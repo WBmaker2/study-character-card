@@ -189,7 +189,7 @@ export function renderResult(root: HTMLElement, options: { at?: number | null } 
               <label class="field-label" for="nickname-input">별명 <span class="field-optional">선택 · 최대 8자</span></label>
               <div class="nickname-row">
                 <input class="text-input" id="nickname-input" data-testid="nickname-input" type="text" maxlength="8" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="예: 민지" aria-describedby="nickname-help nickname-error" />
-                <button class="btn btn-secondary btn-sm" id="nickname-clear" type="button">지우기</button>
+                <button class="btn btn-secondary btn-sm" id="nickname-clear" type="button" data-testid="nickname-clear">지우기</button>
               </div>
               <p class="field-help" id="nickname-help">카드에만 표시되고 이 기기에만 저장돼요. 이모지와 줄바꿈은 넣을 수 없어요.</p>
               <p class="field-error" id="nickname-error" role="alert" hidden></p>
