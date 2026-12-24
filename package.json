@@ -1,0 +1,39 @@
+{
+  "name": "study-character-card",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "9문항으로 나의 공부 습관 캐릭터 카드를 만들고, 우리 반 친구들의 유형 분포를 함께 보는 학습 성향 테스트",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "validate:content": "node scripts/validate-content.mjs",
+    "prebuild": "npm run validate:content",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:unit": "vitest run",
+    "test:watch": "vitest",
+    "pretest:e2e": "npm run build",
+    "test:e2e": "playwright test",
+    "check:bundle": "node scripts/check-bundle.mjs",
+    "check": "npm run validate:content && npm run typecheck && npm run test:unit && npm run build && npm run check:bundle",
+    "icons": "node scripts/generate-icons.mjs"
+  },
+  "dependencies": {
+    "html-to-image": "^1.11.13"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^24.0.0",
+    "sharp": "^0.35.6",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.6",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2"
+  }
+}

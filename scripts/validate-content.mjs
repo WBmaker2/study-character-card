@@ -1,0 +1,185 @@
+#!/usr/bin/env node
+/**
+ * 콘텐츠팩(src/data/content.json) 검증 스크립트.
+ * 빌드 전(prebuild)에 실행되어, 규칙을 어긴 콘텐츠는 빌드되지 않는다.
+ */
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const contentPath = path.resolve(__dirname, '../src/data/content.json');
+
+const AXES = ['morning', 'planner', 'together'];
+const TYPE_CODES = ['MPS', 'MPT', 'MIS', 'MIT', 'EPS', 'EPT', 'EIS', 'EIT'];
+const QUESTION_IDS = ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9'];
+const BANNED_WORDS = [
+  '바보', '멍청', '천재', '문제아', '열등', '우월', '꼴찌', '1등', '일등', '최고', '최악',
+  '남자답', '여자답', '남학생은', '여학생은', '남자는', '여자는', '공주', '왕자', '게으',
+  '산만', '우등생', '노력이 부족', '열정이 부족', '진단', '치료', '장애', '적성',
+];
+
+const errors = [];
+const isRecord = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
+const len = (value) => [...String(value ?? '').trim()].length;
+
+function checkText(where, value, min, max, { allowBanned = false } = {}) {
+  if (typeof value !== 'string' || value.trim() === '') {
+    errors.push(`${where}: 비어 있지 않은 문자열이어야 합니다.`);
+    return;
+  }
+  const length = len(value);
+  if (length < min || length > max) errors.push(`${where}: 길이 ${min}~${max}자여야 합니다. (현재 ${length}자)`);
+  if (/[\r\n]/.test(value)) errors.push(`${where}: 줄바꿈을 넣을 수 없습니다.`);
+  if (!allowBanned) {
+    for (const word of BANNED_WORDS) {
+      if (value.includes(word)) errors.push(`${where}: 금칙어 "${word}"가 포함되어 있습니다.`);
+    }
+  }
+}
+
+function validate(pack) {
+  if (!isRecord(pack)) return ['콘텐츠팩은 객체여야 합니다.'];
+  if (pack.version !== 1) errors.push('version: 1이어야 합니다.');
+  checkText('disclaimer', pack.disclaimer, 10, 120, { allowBanned: true });
+  if (typeof pack.disclaimer === 'string' && !pack.disclaimer.includes('진단')) {
+    errors.push('disclaimer: "진단 아님" 안내 문구를 포함해야 합니다.');
+  }
+
+  const chars = {};
+  if (!isRecord(pack.axes)) {
+    errors.push('axes: 세 축의 정의가 필요합니다.');
+  } else {
+    for (const axis of AXES) {
+      const meta = pack.axes[axis];
+      if (!isRecord(meta)) {
+        errors.push(`axes.${axis}: 정의가 없습니다.`);
+        continue;
+      }
+      for (const key of ['highLabel', 'lowLabel']) {
+        if (typeof meta[key] !== 'string' || !meta[key].trim()) errors.push(`axes.${axis}.${key}: 라벨이 필요합니다.`);
+        else if (len(meta[key]) > 6) errors.push(`axes.${axis}.${key}: 라벨은 6자 이하여야 합니다.`);
+      }
+      for (const key of ['highChar', 'lowChar']) {
+        if (typeof meta[key] !== 'string' || !/^[A-Z]$/.test(meta[key])) {
+          errors.push(`axes.${axis}.${key}: 알파벳 대문자 한 글자여야 합니다.`);
+        }
+      }
+      if (meta.highChar === meta.lowChar) errors.push(`axes.${axis}: 두 코드 문자가 같습니다.`);
+      chars[axis] = { high: meta.highChar, low: meta.lowChar };
+    }
+  }
+
+  const questions = pack.questions;
+  if (!Array.isArray(questions)) {
+    errors.push('questions: 문항 배열이 필요합니다.');
+  } else {
+    if (questions.length !== 9) errors.push('questions: 문항은 정확히 9개여야 합니다.');
+    const perAxis = Object.fromEntries(AXES.map((axis) => [axis, { positive: 0, reverse: 0 }]));
+    const texts = new Set();
+    questions.forEach((question, index) => {
+      const where = `questions[${index}]`;
+      if (!isRecord(question)) return errors.push(`${where}: 객체여야 합니다.`);
+      if (question.id !== QUESTION_IDS[index]) errors.push(`${where}.id: "${QUESTION_IDS[index]}"여야 합니다.`);
+      if (!AXES.includes(question.axis)) errors.push(`${where}.axis: 알 수 없는 축입니다.`);
+      if (!['positive', 'reverse'].includes(question.direction)) errors.push(`${where}.direction: positive/reverse여야 합니다.`);
+      checkText(`${where}.text`, question.text, 12, 45);
+      if (typeof question.text === 'string') {
+        const normalized = question.text.replace(/\s+/g, ' ').trim();
+        if (texts.has(normalized)) errors.push(`${where}.text: 문항이 중복되었습니다.`);
+        texts.add(normalized);
+        if (/[?？]$/.test(normalized)) errors.push(`${where}.text: 평서문으로 써 주세요.`);
+      }
+      if (perAxis[question.axis] && (question.direction === 'positive' || question.direction === 'reverse')) {
+        perAxis[question.axis][question.direction] += 1;
+      }
+    });
+    for (const axis of AXES) {
+      if (perAxis[axis].positive !== 2 || perAxis[axis].reverse !== 1) {
+        errors.push(`questions: ${axis} 축은 정문항 2개, 역문항 1개여야 합니다. (현재 정 ${perAxis[axis].positive}, 역 ${perAxis[axis].reverse})`);
+      }
+    }
+  }
+
+  const types = pack.types;
+  if (!Array.isArray(types)) {
+    errors.push('types: 유형 배열이 필요합니다.');
+  } else {
+    if (types.length !== 8) errors.push('types: 유형은 정확히 8개여야 합니다.');
+    const seenCodes = new Set();
+    const expectedCodes = new Set();
+    if (chars.morning && chars.planner && chars.together) {
+      for (const m of [chars.morning.high, chars.morning.low]) {
+        for (const p of [chars.planner.high, chars.planner.low]) {
+          for (const t of [chars.together.high, chars.together.low]) {
+            if (m && p && t) expectedCodes.add(`${m}${p}${t}`);
+          }
+        }
+      }
+    }
+    types.forEach((type, index) => {
+      const where = `types[${index}]`;
+      if (!isRecord(type)) return errors.push(`${where}: 객체여야 합니다.`);
+      if (typeof type.code !== 'string' || !/^[A-Z]{3}$/.test(type.code)) {
+        errors.push(`${where}.code: 세 글자 대문자 코드여야 합니다.`);
+      } else {
+        if (seenCodes.has(type.code)) errors.push(`${where}.code: 코드가 중복되었습니다. (${type.code})`);
+        seenCodes.add(type.code);
+        if (expectedCodes.size && !expectedCodes.has(type.code)) errors.push(`${where}.code: 축 조합으로 만들 수 없는 코드입니다. (${type.code})`);
+      }
+      checkText(`${where}.name`, type.name, 2, 16);
+      checkText(`${where}.alias`, type.alias, 10, 45);
+      checkText(`${where}.description`, type.description, 30, 200);
+      if (typeof type.description === 'string') {
+        const sentences = (type.description.match(/[^.!?]+[.!?]/g) || []).length;
+        if (sentences < 2 || sentences > 3) errors.push(`${where}.description: 2~3문장이어야 합니다. (현재 ${sentences}문장)`);
+      }
+      const listSpecs = [
+        ['strengths', 3, 8, 60],
+        ['watchOuts', 2, 8, 65],
+        ['tips', 3, 10, 65],
+      ];
+      for (const [key, count, min, max] of listSpecs) {
+        if (!Array.isArray(type[key])) {
+          errors.push(`${where}.${key}: 배열이어야 합니다.`);
+          continue;
+        }
+        if (type[key].length !== count) errors.push(`${where}.${key}: ${count}개여야 합니다. (현재 ${type[key].length}개)`);
+        type[key].forEach((item, itemIndex) => {
+          checkText(`${where}.${key}[${itemIndex}]`, item, min, max);
+          if (typeof item === 'string' && !/(요|다)[.!]?$/.test(item.trim())) {
+            errors.push(`${where}.${key}[${itemIndex}]: 맺음말로 끝내 주세요.`);
+          }
+        });
+      }
+      checkText(`${where}.todayExperiment`, type.todayExperiment, 10, 60);
+      checkText(`${where}.togetherTip`, type.togetherTip, 10, 65);
+      if (typeof type.themeColor !== 'string' || !/^[a-z][a-z0-9-]*$/.test(type.themeColor)) {
+        errors.push(`${where}.themeColor: CSS 색상 토큰 이름이어야 합니다.`);
+      }
+    });
+    for (const code of TYPE_CODES) if (!seenCodes.has(code)) errors.push(`types: 유형 코드 ${code}가 없습니다.`);
+    for (const code of expectedCodes) if (!seenCodes.has(code)) errors.push(`types: 조합 ${code}에 해당하는 유형이 없습니다.`);
+  }
+
+  return errors;
+}
+
+async function main() {
+  let pack;
+  try {
+    pack = JSON.parse(await readFile(contentPath, 'utf8'));
+  } catch (error) {
+    console.error(`콘텐츠팩을 읽지 못했습니다: ${error.message}`);
+    process.exit(1);
+  }
+  validate(pack);
+  if (errors.length > 0) {
+    console.error(`콘텐츠팩 검증 실패 (${errors.length}건)`);
+    for (const error of errors) console.error(` - ${error}`);
+    process.exit(1);
+  }
+  console.log('콘텐츠팩 검증 통과: 문항 9개 · 유형 8개');
+}
+
+main();

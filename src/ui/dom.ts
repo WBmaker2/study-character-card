@@ -1,0 +1,91 @@
+const HTML_ESCAPES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+};
+
+/** 콘텐츠팩의 정적 문자열을 HTML 템플릿에 넣을 때 사용한다. 사용자 입력(별명)은 반드시 textContent로만 넣는다. */
+export function escapeHtml(value: string): string {
+  return String(value).replace(/[&<>"']/g, (char) => HTML_ESCAPES[char] ?? char);
+}
+
+export function pad2(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
+/** 예: 2026. 12. 24. */
+export function formatDateKo(timestamp: number): string {
+  const date = new Date(timestamp);
+  return `${date.getFullYear()}. ${date.getMonth() + 1}. ${date.getDate()}.`;
+}
+
+/** 예: 2026.12.24 (카드 날짜 표시용) */
+export function formatDateDot(timestamp: number): string {
+  const date = new Date(timestamp);
+  return `${date.getFullYear()}.${pad2(date.getMonth() + 1)}.${pad2(date.getDate())}`;
+}
+
+/** 예: 2026. 12. 24. 오후 3:05 */
+export function formatDateTimeKo(timestamp: number): string {
+  const date = new Date(timestamp);
+  const hours = date.getHours();
+  const period = hours < 12 ? '오전' : '오후';
+  const hour12 = hours % 12 === 0 ? 12 : hours % 12;
+  return `${formatDateKo(timestamp)} ${period} ${hour12}:${pad2(date.getMinutes())}`;
+}
+
+/** PNG 파일명용 YYYYMMDD */
+export function formatDateCompact(timestamp: number): string {
+  const date = new Date(timestamp);
+  return `${date.getFullYear()}${pad2(date.getMonth() + 1)}${pad2(date.getDate())}`;
+}
+
+export function pngFileName(typeCode: string, timestamp: number): string {
+  return `study-character_${typeCode}_${formatDateCompact(timestamp)}.png`;
+}
+
+export function query<T extends Element = HTMLElement>(root: ParentNode, selector: string): T {
+  const element = root.querySelector<T>(selector);
+  if (!element) throw new Error(`요소를 찾을 수 없습니다: ${selector}`);
+  return element;
+}
+
+export function queryAll<T extends Element = HTMLElement>(root: ParentNode, selector: string): T[] {
+  return Array.from(root.querySelectorAll<T>(selector));
+}
+
+/** 스크린리더용 전역 알림 영역에 메시지를 보낸다. */
+export function announce(message: string): void {
+  const region = document.getElementById('live-region');
+  if (!region) return;
+  region.textContent = '';
+  window.setTimeout(() => {
+    region.textContent = message;
+  }, 40);
+}
+
+export function prefersReducedMotion(): boolean {
+  const root = document.documentElement;
+  if (root.dataset.reducedMotion === 'true') return true;
+  return typeof window.matchMedia === 'function'
+    ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    : false;
+}
+
+export function dataUrlToBlob(dataUrl: string): Blob {
+  const [header, body] = dataUrl.split(',');
+  const mimeMatch = /data:([^;]+)/.exec(header ?? '');
+  const mime = mimeMatch?.[1] ?? 'image/png';
+  const binary = atob(body ?? '');
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return new Blob([bytes], { type: mime });
+}
+
+export function isIosLike(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent;
+  return /iPad|iPhone|iPod/.test(ua) || (ua.includes('Macintosh') && navigator.maxTouchPoints > 1);
+}
