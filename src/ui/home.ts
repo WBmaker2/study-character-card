@@ -269,9 +269,10 @@ export function renderHome(root: HTMLElement): () => void {
               <span>지난 결과 보기</span>
               <span class="count-badge" aria-label="저장된 결과 ${results.length}개">${results.length}</span>
             </button>
-            <a class="btn btn-ghost btn-lg hero-note-btn" href="#/experiments" data-testid="open-experiments" aria-label="실험 노트, 진행 중인 실험 ${activeExperiments.length}개">
+            <a class="btn btn-ghost btn-lg hero-note-btn" href="#/experiments" data-testid="open-experiments">
               ${icon('book')}<span>실험 노트</span>
-              <span class="count-badge count-badge--soft" aria-hidden="true">${activeExperiments.length}</span>
+              <span class="count-badge count-badge--soft" aria-hidden="true" data-experiment-badge>${activeExperiments.length}</span>
+              <span class="sr-only" data-experiment-count-label>${activeExperiments.length}개 진행 중</span>
             </a>
           </div>
           <p class="privacy-note">${icon('lock')}<span>이름·학교·연락처는 묻지 않아요. 모든 기록은 이 기기에만 저장돼요.</span></p>
@@ -352,14 +353,14 @@ export function renderHome(root: HTMLElement): () => void {
 
   // 지난 결과 대화상자에서 결과를 지우면 홈의 개수 배지도 바로 맞춘다.
   const pastBadge = query<HTMLElement>(root, '#open-past-btn .count-badge');
-  const experimentBadge = query<HTMLElement>(root, '[data-testid="open-experiments"] .count-badge');
+  const experimentBadge = query<HTMLElement>(root, '[data-experiment-badge]');
+  const experimentCountLabel = query<HTMLElement>(root, '[data-experiment-count-label]');
   const unsubscribe = store.subscribe((next) => {
     pastBadge.textContent = String(next.results.length);
     pastBadge.setAttribute('aria-label', `저장된 결과 ${next.results.length}개`);
     const activeCount = next.experiments.filter((entry) => entry.status === 'active').length;
     experimentBadge.textContent = String(activeCount);
-    const experimentLink = experimentBadge.closest<HTMLElement>('[data-testid="open-experiments"]');
-    experimentLink?.setAttribute('aria-label', `실험 노트, 진행 중인 실험 ${activeCount}개`);
+    experimentCountLabel.textContent = `${activeCount}개 진행 중`;
   });
   return unsubscribe;
 }

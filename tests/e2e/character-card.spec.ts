@@ -501,7 +501,7 @@ test.describe('접근성 · 설정', () => {
     await expect(settings).toContainText('앱 설치 · 오프라인');
 
     // 글자 크기 크게: html 글자 크기가 20px(16px × 1.25)가 된다.
-    await settings.locator('.segmented-option:nth-child(2) span').click();
+    await settings.locator('input[name="setting-font-size"][value="lg"] + span').click();
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe(
       '20px',
     );
