@@ -145,8 +145,11 @@ npm run icons          # public/icons/*.png, public/favicon.svg 다시 생성
 
 ## 배포 (GitHub Pages)
 
-`.github/workflows/deploy.yml`이 `main` 브랜치 푸시 시 GitHub Pages로 배포합니다.
+`.github/workflows/deploy.yml`이 `main` 브랜치 푸시 시 GitHub Pages로 배포합니다. 배포 주소: <https://wbmaker2.github.io/study-character-card/>
 
+- `build` 작업: 콘텐츠 검증 → 타입 검사 → 단위 테스트 → `BASE_PATH=/${{ github.event.repository.name }}/` 빌드 → 번들/CSP/PWA 점검
+- `e2e` 작업: Playwright Chromium 설치 후 `npm run test:e2e` (10개 시나리오)
+- `deploy` 작업: `build`와 `e2e`가 모두 통과해야 배포
 - `BASE_PATH=/${{ github.event.repository.name }}/`로 빌드하므로 하위 경로 배포에서도 자산·매니페스트·서비스 워커가 동작합니다.
 - 로컬에서 하위 경로 빌드를 확인하려면: `BASE_PATH=/저장소이름/ npm run build && BASE_PATH=/저장소이름/ npm run check:bundle`
 
