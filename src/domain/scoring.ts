@@ -1,7 +1,7 @@
 import {
-  AXES,
   ANSWER_VALUES,
   type AnswerValue,
+  AXES,
   type Axis,
   type AxisScores,
   type ContentPack,
@@ -73,6 +73,7 @@ export function scoreTest(
 
 export interface AxisReading {
   axis: Axis;
+  /** 왼쪽(아침·계획·함께) 성향 기준 원점수 0~9. 계산·저장·비교에 쓴다. */
   score: number;
   isHigh: boolean;
   highLabel: string;
@@ -81,8 +82,14 @@ export interface AxisReading {
   leaningLabel: string;
   /** 반대쪽 라벨 */
   otherLabel: string;
-  /** 카드에 쓰는 문장. 예: "아침 쪽 6/9" */
+  /** 가까운 쪽에서 센 점수. 막대의 가까운 쪽 끝에서 잰 거리와 같다. */
+  leaningScore: number;
+  /** 반대쪽에서 센 점수 */
+  otherScore: number;
+  /** 카드 대표 문장. 예: "아침 쪽 6/9", "즉흥 쪽 6/9" */
   text: string;
+  /** 양쪽 점수 병기. 예: "아침 6 · 저녁 3", "계획 3 · 즉흥 6" */
+  rawText: string;
 }
 
 export function readAxis(axis: Axis, score: number, pack: ContentPack): AxisReading {
@@ -93,6 +100,7 @@ export function readAxis(axis: Axis, score: number, pack: ContentPack): AxisRead
   const isHigh = score >= THRESHOLD;
   const leaningLabel = isHigh ? meta.highLabel : meta.lowLabel;
   const otherLabel = isHigh ? meta.lowLabel : meta.highLabel;
+  const leaningScore = isHigh ? score : MAX_AXIS_SCORE - score;
   return {
     axis,
     score,
@@ -101,11 +109,10 @@ export function readAxis(axis: Axis, score: number, pack: ContentPack): AxisRead
     lowLabel: meta.lowLabel,
     leaningLabel,
     otherLabel,
-    // 점수는 항상 왼쪽(아침·계획·함께) 성향의 0~9점이다.
-    // 뒤쪽 성향이 가까우면 어느 쪽 점수인지 함께 적어 뜻이 헷갈리지 않게 한다.
-    text: isHigh
-      ? `${meta.highLabel} 쪽 ${score}/9`
-      : `${meta.lowLabel} 쪽 · ${meta.highLabel} ${score}/9`,
+    leaningScore,
+    otherScore: MAX_AXIS_SCORE - leaningScore,
+    text: `${leaningLabel} 쪽 ${leaningScore}/9`,
+    rawText: `${meta.highLabel} ${score} · ${meta.lowLabel} ${MAX_AXIS_SCORE - score}`,
   };
 }
 

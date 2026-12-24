@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { AppStore } from '../../src/app/store';
 import { emptyTypeCounts } from '../../src/domain/distribution';
-import { MAX_NICKNAME_LENGTH, readStoredNickname, validateNickname } from '../../src/domain/nickname';
 import {
-  DEFAULT_SETTINGS,
-  type ClassCounts,
-  type TestResult,
-} from '../../src/domain/types';
+  MAX_NICKNAME_LENGTH,
+  readStoredNickname,
+  validateNickname,
+} from '../../src/domain/nickname';
+import { type ClassCounts, DEFAULT_SETTINGS, type TestResult } from '../../src/domain/types';
 import {
   createLocalStore,
   createSessionStore,
@@ -30,7 +30,9 @@ describe('지난 결과 저장', () => {
   it('최근 5개까지만 남기고 최신순으로 정렬한다', () => {
     const store = createLocalStore(new MemoryStorage());
     for (let index = 1; index <= 7; index += 1) {
-      store.addResult(makeResult({ answeredAt: 1000 + index, typeCode: index % 2 ? 'MPS' : 'EIT' }));
+      store.addResult(
+        makeResult({ answeredAt: 1000 + index, typeCode: index % 2 ? 'MPS' : 'EIT' }),
+      );
     }
     const results = store.loadResults();
     expect(results).toHaveLength(MAX_STORED_RESULTS);
@@ -81,8 +83,16 @@ describe('지난 결과 저장', () => {
 
     expect(normalizeResult(null)).toBeNull();
     expect(normalizeResult({ ...makeResult(), typeCode: 'nope' })).toBeNull();
-    expect(normalizeResult({ ...makeResult(), scores: { morning: 10, planner: 0, together: 0 } })).toBeNull();
-    expect(normalizeResult({ ...makeResult(), contentVersion: 2 })).toBeNull();
+    expect(
+      normalizeResult({ ...makeResult(), scores: { morning: 10, planner: 0, together: 0 } }),
+    ).toBeNull();
+    // 이전/다른 버전 콘텐츠로 만든 결과도 보존한다. (화면에서 "이전 버전" 안내를 보여 주기 위해)
+    expect(normalizeResult({ ...makeResult(), contentVersion: 2 })).toMatchObject({
+      contentVersion: 2,
+    });
+    expect(normalizeResult({ ...makeResult(), contentVersion: 0 })).toBeNull();
+    expect(normalizeResult({ ...makeResult(), contentVersion: 1.5 })).toBeNull();
+    expect(normalizeResult({ ...makeResult(), contentVersion: '1' })).toBeNull();
     expect(normalizeResult({ ...makeResult(), answeredAt: 0 })).toBeNull();
   });
 });
@@ -146,10 +156,11 @@ describe('설정과 별명', () => {
       fontSize: 'md',
       reducedMotion: false,
       nickname: '',
+      tone: 'basic',
     });
   });
 
-  it('설정을 저장하면 별명이 :lastNickname에도 함께 저장된다', () => {
+  it('설정을 저장하면 별명이 :lastNickname에도 함께 저장되고 말투도 보존된다', () => {
     const storage = new MemoryStorage();
     const store = createLocalStore(storage);
     store.saveSettings({
@@ -157,12 +168,14 @@ describe('설정과 별명', () => {
       fontSize: 'lg',
       reducedMotion: true,
       nickname: '민지',
+      tone: 'senior',
     });
     expect(store.loadSettings()).toEqual({
       theme: 'sunset',
       fontSize: 'lg',
       reducedMotion: true,
       nickname: '민지',
+      tone: 'senior',
     });
     expect(JSON.parse(storage.getItem(storageKeys.lastNickname) ?? 'null')).toBe('민지');
 
@@ -183,7 +196,13 @@ describe('설정과 별명', () => {
     const storage = new MemoryStorage();
     storage.setItem(
       storageKeys.settings,
-      JSON.stringify({ theme: 'neon', fontSize: 'xl', reducedMotion: 'yes', nickname: '😀' }),
+      JSON.stringify({
+        theme: 'neon',
+        fontSize: 'xl',
+        reducedMotion: 'yes',
+        nickname: '😀',
+        tone: 'weird',
+      }),
     );
     const settings = createLocalStore(storage).loadSettings();
     expect(settings).toEqual({ ...DEFAULT_SETTINGS, nickname: '' });
@@ -194,7 +213,13 @@ describe('설정과 별명', () => {
     const store = createLocalStore(storage);
     store.addResult(makeResult());
     store.saveClassCounts({ counts: { ...emptyTypeCounts(), MPS: 1 }, total: 10, updatedAt: 1 });
-    store.saveSettings({ theme: 'forest', fontSize: 'lg', reducedMotion: true, nickname: '별' });
+    store.saveSettings({
+      theme: 'forest',
+      fontSize: 'lg',
+      reducedMotion: true,
+      nickname: '별',
+      tone: 'senior',
+    });
 
     store.clearAllData();
     expect(store.loadResults()).toEqual([]);
@@ -310,7 +335,12 @@ describe('AppStore: 학급 분포 익명 추가와 취소', () => {
     const result = store.addResult(makeResult())[0];
     store.setActiveResult(result, true);
     store.addActiveResultToClass();
-    store.updateSettings({ nickname: '민지', fontSize: 'lg', theme: 'sunset', reducedMotion: true });
+    store.updateSettings({
+      nickname: '민지',
+      fontSize: 'lg',
+      theme: 'sunset',
+      reducedMotion: true,
+    });
 
     store.clearAllData();
     expect(store.get().results).toEqual([]);
@@ -321,5 +351,138 @@ describe('AppStore: 학급 분포 익명 추가와 취소', () => {
       updatedAt: 5000,
     });
     expect(store.get().settings).toEqual(DEFAULT_SETTINGS);
+  });
+});
+
+describe('v1.1.0 저장소: 결과 삭제·실험 노트·잠금·지속 저장', () => {
+  function makeFullStore() {
+    const local = createLocalStore(new MemoryStorage(), { persistent: true });
+    const session = createSessionStore(new MemoryStorage());
+    return { local, session, store: new AppStore(local, session, () => 10_000) };
+  }
+
+  it('removeResult는 해당 결과만 지우고 최신순을 유지한다', () => {
+    const { store } = makeFullStore();
+    store.addResult(makeResult({ answeredAt: 100 }));
+    store.addResult(makeResult({ answeredAt: 300 }));
+    store.addResult(makeResult({ answeredAt: 200 }));
+    const next = store.removeResult(300);
+    expect(next.map((item) => item.answeredAt)).toEqual([200, 100]);
+    expect(store.removeResult(999).map((item) => item.answeredAt)).toEqual([200, 100]);
+    expect(store.get().results).toHaveLength(2);
+  });
+
+  it('실험 추가는 같은 결과 카드에서 한 번만 저장되고 최대 10개까지 유지한다', () => {
+    const { store } = makeFullStore();
+    const first = store.addExperiment({
+      typeCode: 'MIT',
+      sourceAnsweredAt: 100,
+      experiment: '실험 A',
+    });
+    expect(first.created).toBe(true);
+    expect(first.entry.status).toBe('active');
+    expect(first.entry.reflection).toBe('');
+    expect(first.entry.completedAt).toBeNull();
+    expect(first.entry.dueAt - first.entry.createdAt).toBe(3 * 24 * 60 * 60 * 1000);
+
+    const again = store.addExperiment({
+      typeCode: 'MIT',
+      sourceAnsweredAt: 100,
+      experiment: '다른 문구',
+    });
+    expect(again.created).toBe(false);
+    expect(again.entry.experiment).toBe('실험 A');
+    expect(store.get().experiments).toHaveLength(1);
+
+    for (let index = 0; index < 12; index += 1) {
+      store.addExperiment({
+        typeCode: 'MPS',
+        sourceAnsweredAt: 200 + index,
+        experiment: `실험 ${index}`,
+      });
+    }
+    expect(store.get().experiments).toHaveLength(10);
+  });
+
+  it('실험 완료·재예약·삭제와 회고 검증이 동작한다', () => {
+    const { store } = makeFullStore();
+    const { entry } = store.addExperiment({
+      typeCode: 'EIS',
+      sourceAnsweredAt: 100,
+      experiment: '실험 A',
+    });
+
+    const rescheduled = store.rescheduleExperiment(entry.id, '  조금 더 해볼래요  ');
+    expect(rescheduled.ok).toBe(true);
+    if (rescheduled.ok) {
+      expect(rescheduled.entry.reflection).toBe('조금 더 해볼래요');
+      expect(rescheduled.entry.dueAt).toBe(10_000 + 2 * 24 * 60 * 60 * 1000);
+      expect(rescheduled.entry.status).toBe('active');
+    }
+
+    const completed = store.completeExperiment(entry.id, '아침에 하니 좋았어요');
+    expect(completed.ok).toBe(true);
+    if (completed.ok) {
+      expect(completed.entry.status).toBe('done');
+      expect(completed.entry.reflection).toBe('아침에 하니 좋았어요');
+      expect(completed.entry.completedAt).toBe(10_000);
+    }
+
+    const tooLong = '가'.repeat(81);
+    expect(store.completeExperiment(entry.id, tooLong).ok).toBe(false);
+    expect(store.completeExperiment('missing', '').ok).toBe(false);
+
+    expect(store.removeExperiment(entry.id)).toEqual([]);
+    expect(store.get().experiments).toEqual([]);
+  });
+
+  it('실험 저장소는 손상된 항목을 버리고 줄바꿈을 공백으로 정리한다', () => {
+    const storage = new MemoryStorage();
+    const store = createLocalStore(storage);
+    storage.setItem(
+      storageKeys.experiments,
+      JSON.stringify([
+        {
+          id: 'exp-1',
+          typeCode: 'MIT',
+          sourceAnsweredAt: 100,
+          experiment: '실험 A',
+          createdAt: 1000,
+          dueAt: 2000,
+          status: 'done',
+          reflection: '첫 줄\n둘째 줄',
+          completedAt: 1500,
+        },
+        { id: 'bad', typeCode: 'NOPE' },
+        null,
+      ]),
+    );
+    const entries = store.loadExperiments();
+    expect(entries).toHaveLength(1);
+    expect(entries[0].reflection).toBe('첫 줄 둘째 줄');
+  });
+
+  it('탭 세션 잠금과 데이터 초기화', () => {
+    const { store, session } = makeFullStore();
+    expect(store.get().classLocked).toBe(false);
+    store.setClassLocked(true);
+    expect(session.loadClassLocked()).toBe(true);
+    expect(store.get().classLocked).toBe(true);
+    store.clearActiveSession();
+    // 현재 결과 세션만 지울 때는 잠금이 유지된다.
+    expect(session.loadClassLocked()).toBe(true);
+
+    store.addExperiment({ typeCode: 'MIT', sourceAnsweredAt: 100, experiment: '실험 A' });
+    store.updateSettings({ tone: 'senior' });
+    store.clearAllData();
+    expect(store.get().classLocked).toBe(false);
+    expect(session.loadClassLocked()).toBe(false);
+    expect(store.get().experiments).toEqual([]);
+    expect(store.get().settings.tone).toBe('basic');
+  });
+
+  it('지속 저장 가능 여부를 옵션에 따라 구분한다', () => {
+    expect(createLocalStore(new MemoryStorage()).persistent).toBe(false);
+    expect(createLocalStore(new MemoryStorage(), { persistent: true }).persistent).toBe(true);
   });
 });

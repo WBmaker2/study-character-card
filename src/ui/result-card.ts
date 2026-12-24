@@ -1,6 +1,6 @@
-import { contentPack, getType } from '../domain/content';
+import { contentPack, getType, getTypeCopy } from '../domain/content';
 import { readAllAxes } from '../domain/scoring';
-import type { AxisScores, CardTheme, TestResult, TypeCode } from '../domain/types';
+import type { AxisScores, CardTheme, TestResult, Tone, TypeCode } from '../domain/types';
 import { announce, escapeHtml, formatDateDot } from './dom';
 import { characterStampSvg } from './stamp';
 
@@ -11,6 +11,7 @@ export interface CardDisplayOptions {
   theme: CardTheme;
   nickname: string;
   showDate: boolean;
+  tone: Tone;
 }
 
 /**
@@ -19,9 +20,10 @@ export interface CardDisplayOptions {
  */
 export function renderCardFace(
   result: Pick<TestResult, 'typeCode' | 'scores' | 'answeredAt'>,
-  options: Pick<CardDisplayOptions, 'theme'>,
+  options: Pick<CardDisplayOptions, 'theme'> & Partial<Pick<CardDisplayOptions, 'tone'>>,
 ): string {
   const type = getType(result.typeCode);
+  const copy = getTypeCopy(type, options.tone ?? 'basic');
   const axes = readAllAxes(result.scores, contentPack);
   const code = escapeHtml(type.code);
 
@@ -29,7 +31,6 @@ export function renderCardFace(
     .map((axis) => {
       const high = escapeHtml(axis.highLabel);
       const low = escapeHtml(axis.lowLabel);
-      const leaning = escapeHtml(axis.leaningLabel);
       return `<li class="axis-row" data-axis="${axis.axis}" data-score="${axis.score}" data-lean="${axis.isHigh ? 'high' : 'low'}">
         <div class="axis-labels" aria-hidden="true">
           <span class="axis-end axis-end--high">${high}</span>
@@ -42,19 +43,16 @@ export function renderCardFace(
         </div>
         <p class="axis-score" data-testid="axis-score-${axis.axis}">
           <span class="axis-score-main">${escapeHtml(axis.text)}</span>
-          <span class="sr-only">, ${leaning} 쪽에 더 가까워요. ${high} 점수는 ${axis.score}점, 9점 만점이에요.</span>
+          <span class="axis-score-raw">${escapeHtml(axis.rawText)}</span>
+          <span class="sr-only">. ${escapeHtml(axis.leaningLabel)} 쪽에 더 가까워요. ${high} ${axis.score}점, ${low} ${9 - axis.score}점이에요.</span>
         </p>
       </li>`;
     })
     .join('');
 
-  const strengths = type.strengths
-    .map((item) => `<li>${escapeHtml(item)}</li>`)
-    .join('');
-  const watchOuts = type.watchOuts
-    .map((item) => `<li>${escapeHtml(item)}</li>`)
-    .join('');
-  const tips = type.tips.map((item) => `<li>${escapeHtml(item)}</li>`).join('');
+  const strengths = type.strengths.map((item) => `<li>${escapeHtml(item)}</li>`).join('');
+  const watchOuts = type.watchOuts.map((item) => `<li>${escapeHtml(item)}</li>`).join('');
+  const tips = copy.tips.map((item) => `<li>${escapeHtml(item)}</li>`).join('');
 
   return `<article class="card-face" data-testid="character-card" data-theme="${options.theme}" data-type="${code}" aria-labelledby="card-name">
     <header class="card-head">
@@ -76,10 +74,10 @@ export function renderCardFace(
     <section class="card-axes" aria-label="세 가지 공부 성향 축">
       <h3 class="card-label">공부 성향 지도</h3>
       <ul class="axis-list">${axisRows}</ul>
-      <p class="card-axis-note">세 문항씩 더한 0~9점 위치예요. 왼쪽 성향 점수가 5점 이상이면 왼쪽, 4점 이하면 오른쪽 성향이 가까워요.</p>
+      <p class="card-axis-note">막대는 왼쪽(아침·계획·함께)에서 센 0~9점 위치예요. 점수는 더 가까운 쪽을 기준으로 9점 만점에 얼마나 가까운지 보여 줘요.</p>
     </section>
 
-    <p class="card-desc">${escapeHtml(type.description)}</p>
+    <p class="card-desc">${escapeHtml(copy.description)}</p>
 
     <section class="card-section card-section--strength">
       <h3 class="card-label"><span class="label-dot label-dot--strength" aria-hidden="true"></span>강점</h3>
@@ -98,12 +96,12 @@ export function renderCardFace(
 
     <section class="card-callout card-callout--experiment">
       <h3 class="card-callout-label">오늘 해볼 실험</h3>
-      <p>${escapeHtml(type.todayExperiment)}</p>
+      <p>${escapeHtml(copy.todayExperiment)}</p>
     </section>
 
     <section class="card-callout card-callout--together">
       <h3 class="card-callout-label">함께 공부할 때</h3>
-      <p>${escapeHtml(type.togetherTip)}</p>
+      <p>${escapeHtml(copy.togetherTip)}</p>
     </section>
 
     <footer class="card-foot">
@@ -190,24 +188,19 @@ export function setupCardFit(
 /** 텍스트 요약(클립보드 복사용). 유형 이름·3축 점수·팁 1개·면책 문구를 포함한다. */
 export function buildTextSummary(
   result: Pick<TestResult, 'typeCode' | 'scores'>,
-  options: { nickname?: string } = {},
+  options: { nickname?: string; tone?: Tone } = {},
 ): string {
   const type = getType(result.typeCode);
+  const copy = getTypeCopy(type, options.tone ?? 'basic');
   const axes = readAllAxes(result.scores, contentPack);
   const who = options.nickname ? `${options.nickname}님의 ` : '';
-  const axisLine = axes
-    .map((axis) =>
-      axis.isHigh
-        ? `${axis.highLabel} 쪽 ${axis.score}/9`
-        : `${axis.leaningLabel} 쪽 (${axis.highLabel} ${axis.score}/9)`,
-    )
-    .join(' · ');
+  const axisLine = axes.map((axis) => `${axis.text} (${axis.rawText})`).join(' · ');
   return [
     `[공부 캐릭터 카드] ${who}${type.name} (${type.code})`,
     `"${type.alias}"`,
     `세 축 점수: ${axisLine}`,
-    `오늘 해볼 실험: ${type.todayExperiment}`,
-    `공부 팁: ${type.tips[0]}`,
+    `오늘 해볼 실험: ${copy.todayExperiment}`,
+    `공부 팁: ${copy.tips[0]}`,
     contentPack.disclaimer,
   ].join('\n');
 }
@@ -215,7 +208,9 @@ export function buildTextSummary(
 /** 결과 화면 진입 시 스크린리더가 유형 이름을 먼저 읽도록 알린다. */
 export function announceResult(result: Pick<TestResult, 'typeCode'>, nickname = ''): void {
   const type = getType(result.typeCode);
-  announce(`결과 카드가 완성됐어요. ${nickname ? `${nickname}님의 ` : ''}공부 캐릭터는 ${type.name}, ${type.code}예요.`);
+  announce(
+    `결과 카드가 완성됐어요. ${nickname ? `${nickname}님의 ` : ''}공부 캐릭터는 ${type.name}, ${type.code}예요.`,
+  );
 }
 
 export function makeResult(

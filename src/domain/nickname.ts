@@ -1,12 +1,16 @@
 export const MAX_NICKNAME_LENGTH = 8;
 
-const EMOJI_PATTERN =
-  /[\p{Extended_Pictographic}\p{Emoji_Presentation}\uFE0F\u200D\u20E3]/u;
-const CONTROL_PATTERN = /[\u0000-\u001F\u007F]/;
+const EMOJI_PATTERN = /\p{Extended_Pictographic}|\p{Emoji_Presentation}|\uFE0F|\u200D|\u20E3/u;
 
-export type NicknameValidation =
-  | { ok: true; value: string }
-  | { ok: false; message: string };
+function hasControlCharacter(value: string): boolean {
+  for (const char of value) {
+    const code = char.codePointAt(0) ?? 0;
+    if (code < 0x20 || code === 0x7f) return true;
+  }
+  return false;
+}
+
+export type NicknameValidation = { ok: true; value: string } | { ok: false; message: string };
 
 /**
  * 카드에 넣을 별명을 검사한다.
@@ -20,7 +24,7 @@ export function validateNickname(raw: string): NicknameValidation {
   if (/[\r\n]/.test(raw)) {
     return { ok: false, message: '별명에는 줄바꿈을 넣을 수 없어요.' };
   }
-  if (CONTROL_PATTERN.test(raw)) {
+  if (hasControlCharacter(raw)) {
     return { ok: false, message: '별명에 쓸 수 없는 문자가 들어 있어요.' };
   }
 

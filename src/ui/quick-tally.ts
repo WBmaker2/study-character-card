@@ -1,3 +1,4 @@
+import { store } from '../app/store';
 import { getType } from '../domain/content';
 import {
   remainingCapacity,
@@ -6,7 +7,6 @@ import {
   withClassDelta,
 } from '../domain/distribution';
 import { TYPE_CODES, type TypeCode } from '../domain/types';
-import { store } from '../app/store';
 import { escapeHtml, query, queryAll } from './dom';
 import { icon } from './icons';
 import { stampBadgeHtml } from './stamp';
@@ -60,7 +60,8 @@ export function openQuickTallyDialog(): void {
   const summaryEl = query<HTMLElement>(dialog, '[data-tally-summary]');
   const messageEl = query<HTMLElement>(dialog, '[data-tally-message]');
   const plusButtons = queryAll<HTMLButtonElement>(dialog, '[data-action="plus"]');
-  const rowByCode = (code: TypeCode) => query<HTMLElement>(dialog, `.tally-row[data-code="${code}"]`);
+  const rowByCode = (code: TypeCode) =>
+    query<HTMLElement>(dialog, `.tally-row[data-code="${code}"]`);
 
   let message = '';
 

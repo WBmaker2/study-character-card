@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://wbmaker2.github.io/study-character-card/sitemap.xml

@@ -1,7 +1,7 @@
 import { getType } from '../domain/content';
-import type { TestResult } from '../domain/types';
+import type { TestResult, Tone } from '../domain/types';
 import { dataUrlToBlob, isIosLike, pngFileName } from './dom';
-import { CARD_FIXED_WIDTH, buildTextSummary } from './result-card';
+import { buildTextSummary, CARD_FIXED_WIDTH } from './result-card';
 
 export interface CardPng {
   dataUrl: string;
@@ -117,9 +117,7 @@ export function showImageFallbackDialog(
   closeBtn.focus();
 }
 
-export type SavePngResult =
-  | { ok: true; png: CardPng }
-  | { ok: false; reason: 'ios' | 'failed' };
+export type SavePngResult = { ok: true; png: CardPng } | { ok: false; reason: 'ios' | 'failed' };
 
 /**
  * PNG 저장. 데스크톱/안드로이드에서는 다운로드를 바로 시작하고,
@@ -157,7 +155,9 @@ export function canShareImage(): boolean {
   if (typeof navigator === 'undefined' || typeof navigator.share !== 'function') return false;
   if (typeof navigator.canShare !== 'function' || typeof File !== 'function') return false;
   try {
-    const probe = new File([new Blob(['x'], { type: 'image/png' })], 'probe.png', { type: 'image/png' });
+    const probe = new File([new Blob(['x'], { type: 'image/png' })], 'probe.png', {
+      type: 'image/png',
+    });
     return navigator.canShare({ files: [probe] });
   } catch {
     return false;
@@ -166,7 +166,10 @@ export function canShareImage(): boolean {
 
 export type ShareResult = 'shared' | 'cancelled' | 'failed' | 'unsupported';
 
-export async function shareCardImage(cardEl: HTMLElement, result: TestResult): Promise<ShareResult> {
+export async function shareCardImage(
+  cardEl: HTMLElement,
+  result: TestResult,
+): Promise<ShareResult> {
   if (!canShareImage()) return 'unsupported';
   const type = getType(result.typeCode);
   let png: CardPng;
@@ -199,7 +202,7 @@ export async function shareCardImage(cardEl: HTMLElement, result: TestResult): P
 /** 텍스트 요약을 클립보드에 복사한다. 클립보드가 막힌 환경에서는 직접 복사 대화상자를 연다. */
 export async function copyTextSummary(
   result: TestResult,
-  options: { nickname?: string } = {},
+  options: { nickname?: string; tone?: Tone } = {},
 ): Promise<boolean> {
   const text = buildTextSummary(result, options);
   try {
@@ -249,5 +252,3 @@ export function showTextCopyDialog(text: string): void {
   textarea.focus();
   textarea.select();
 }
-
-

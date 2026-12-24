@@ -8,12 +8,12 @@ import {
   MIN_PERCENT_TOTAL,
   remainingCapacity,
   sanitizeCount,
+  type TypeCountMap,
   toPercentages,
   totalParticipants,
   validateClassTotal,
   withClassDelta,
   withTypeDelta,
-  type TypeCountMap,
 } from '../../src/domain/distribution';
 import { TYPE_CODES } from '../../src/domain/types';
 

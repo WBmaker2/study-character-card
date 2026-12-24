@@ -1,10 +1,17 @@
 import './styles/main.css';
-import { registerSW } from 'virtual:pwa-register';
+import {
+  applyPwaUpdate,
+  dismissPwaUpdate,
+  initPwa,
+  offlineStatusLabel,
+  subscribePwa,
+} from './app/pwa';
 import { currentRoute, navigate, onRouteChange, type Route } from './app/router';
-import { store } from './app/store';
+import { localStore, store } from './app/store';
 import type { Settings } from './domain/types';
 import { renderClassDistribution } from './ui/class-distribution';
 import { announce, query } from './ui/dom';
+import { renderExperiments } from './ui/experiments';
 import { renderHome } from './ui/home';
 import { brandMark, icon } from './ui/icons';
 import { renderResult } from './ui/result';
@@ -28,7 +35,8 @@ function setupStaticChrome(): void {
   const settingsIcon = document.getElementById('open-settings-icon');
   if (settingsIcon) settingsIcon.innerHTML = icon('settings');
   const versionEl = document.getElementById('app-version');
-  if (versionEl) versionEl.textContent = `v${typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '1.0.0'}`;
+  if (versionEl)
+    versionEl.textContent = `v${typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '1.0.0'}`;
 }
 
 function setup(): void {
@@ -54,13 +62,15 @@ function setup(): void {
     if (!initial) window.scrollTo(0, 0);
 
     if (route.name === 'home') {
-      renderHome(main);
+      cleanup = renderHome(main);
     } else if (route.name === 'test') {
       cleanup = renderTest(main);
     } else if (route.name === 'result') {
       const rawAt = route.query.get('at');
       const at = rawAt && /^\d+$/.test(rawAt) ? Number(rawAt) : null;
       cleanup = renderResult(main, { at });
+    } else if (route.name === 'experiments') {
+      cleanup = renderExperiments(main);
     } else {
       cleanup = renderClassDistribution(main);
     }
@@ -69,7 +79,11 @@ function setup(): void {
     // (문항 화면과 결과 화면은 각자 더 알맞은 요소로 초점을 옮긴다.)
     const active = document.activeElement;
     const ownsFocus = active && active !== document.body && main.contains(active);
-    if (!initial && !ownsFocus && (route.name === 'home' || route.name === 'class')) {
+    if (
+      !initial &&
+      !ownsFocus &&
+      (route.name === 'home' || route.name === 'class' || route.name === 'experiments')
+    ) {
       const heading = main.querySelector<HTMLElement>('h1');
       if (heading) {
         heading.tabIndex = -1;
@@ -102,7 +116,11 @@ function setup(): void {
   query<HTMLButtonElement>(document, '#open-settings').addEventListener('click', openSettings);
 
   if (!window.location.hash) {
-    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/home`);
+    window.history.replaceState(
+      null,
+      '',
+      `${window.location.pathname}${window.location.search}#/home`,
+    );
   }
   renderRoute(currentRoute(), true);
 
@@ -110,11 +128,44 @@ function setup(): void {
     if (cleanup) cleanup();
   });
 
-  // PWA: 오프라인 캐시를 준비하고 새 버전이 있으면 자동으로 바꾼다.
-  try {
-    registerSW({ immediate: true });
-  } catch {
-    // 서비스 워커를 지원하지 않는 브라우저에서도 앱은 그대로 동작한다.
+  setupPwaUi();
+}
+
+/** PWA 상태(오프라인 준비·새 버전 알림)와 저장 불가 안내를 화면에 연결한다. */
+function setupPwaUi(): void {
+  initPwa();
+
+  const offlineEl = document.getElementById('offline-status');
+  const bannerEl = document.getElementById('pwa-update-banner');
+  const reloadBtn = document.getElementById('pwa-reload');
+  const dismissBtn = document.getElementById('pwa-dismiss');
+
+  subscribePwa((state) => {
+    if (offlineEl) {
+      offlineEl.textContent = offlineStatusLabel(state.offlineStatus);
+      offlineEl.dataset.status = state.offlineStatus;
+    }
+    if (bannerEl) {
+      bannerEl.hidden = !(state.needRefresh && !state.updateDismissed);
+    }
+  });
+
+  reloadBtn?.addEventListener('click', () => {
+    void applyPwaUpdate();
+  });
+  dismissBtn?.addEventListener('click', () => {
+    dismissPwaUpdate();
+    toast('새 버전은 다음에 다시 알려 드릴게요.', 'info');
+  });
+
+  // localStorage를 쓸 수 없는 브라우저(사생활 보호 모드 등)에서는 기록이 남지 않음을 미리 알린다.
+  const warningEl = document.getElementById('storage-warning');
+  const warningClose = document.getElementById('storage-warning-close');
+  if (warningEl && !localStore.persistent) {
+    warningEl.hidden = false;
+    warningClose?.addEventListener('click', () => {
+      warningEl.hidden = true;
+    });
   }
 }
 

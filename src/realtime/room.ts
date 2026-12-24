@@ -12,8 +12,7 @@
  */
 
 export type LiveRoomAvailability =
-  | { available: true; roomCode: string }
-  | { available: false; reason: 'not-configured' };
+  { available: true; roomCode: string } | { available: false; reason: 'not-configured' };
 
 export function getLiveRoomAvailability(): LiveRoomAvailability {
   return { available: false, reason: 'not-configured' };

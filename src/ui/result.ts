@@ -1,16 +1,21 @@
-import { contentPack, getType, getTypeOrNull } from '../domain/content';
+import { navigate } from '../app/router';
+import { store } from '../app/store';
+import { compareResults, findPreviousResult, type ResultComparison } from '../domain/comparison';
+import { contentPack, getTypeCopy, getTypeOrNull } from '../domain/content';
 import { totalParticipants } from '../domain/distribution';
+import { daysUntilDue, isExperimentDue } from '../domain/experiments';
 import { validateNickname } from '../domain/nickname';
 import { readAllAxes } from '../domain/scoring';
 import {
-  CARD_THEMES,
   CARD_THEME_LABELS,
+  CARD_THEMES,
   type CardTheme,
   type CharacterType,
+  EXPLANATION_TONE_LABELS,
   type TestResult,
+  TONES,
+  type Tone,
 } from '../domain/types';
-import { navigate } from '../app/router';
-import { store } from '../app/store';
 import { announce, escapeHtml, formatDateKo, query } from './dom';
 import { icon } from './icons';
 import {
@@ -21,12 +26,7 @@ import {
   renderCardFace,
   setupCardFit,
 } from './result-card';
-import {
-  canShareImage,
-  copyTextSummary,
-  saveCardPng,
-  shareCardImage,
-} from './share';
+import { canShareImage, copyTextSummary, saveCardPng, shareCardImage } from './share';
 import { toast } from './toast';
 
 interface ResultView {
@@ -48,21 +48,25 @@ const THEME_SWATCHES: Record<CardTheme, [string, string]> = {
   forest: ['#EDF5EC', '#1F6A48'],
 };
 
-function resolveView(at: number | null): ResultView | 'not-found' | 'empty' | 'old-version' {
+type ResolvedView = ResultView | 'not-found' | 'empty' | { oldVersion: TestResult };
+
+function resolveView(at: number | null): ResolvedView {
   const data = store.get();
 
   if (at !== null) {
     const saved = data.results.find((item) => item.answeredAt === at);
     if (!saved) return 'not-found';
     const type = getTypeOrNull(saved.typeCode);
-    if (!type || saved.contentVersion !== contentPack.version) return 'old-version';
+    if (!type || saved.contentVersion !== contentPack.version) return { oldVersion: saved };
     return { result: saved, type, isActive: false, isHistory: true };
   }
 
   const active = data.activeSession;
   if (active) {
     const type = getTypeOrNull(active.result.typeCode);
-    if (!type || active.result.contentVersion !== contentPack.version) return 'old-version';
+    if (!type || active.result.contentVersion !== contentPack.version) {
+      return { oldVersion: active.result };
+    }
     return { result: active.result, type, isActive: true, isHistory: false };
   }
 
@@ -75,8 +79,9 @@ function resolveView(at: number | null): ResultView | 'not-found' | 'empty' | 'o
 function renderFallback(
   root: HTMLElement,
   kind: 'empty' | 'not-found' | 'old-version',
+  oldResult?: TestResult,
 ): void {
-  const saved = store.get().results[0];
+  const saved = oldResult ?? store.get().results[0];
   const heading =
     kind === 'old-version'
       ? '지난 결과는 이전 버전이에요'
@@ -112,20 +117,53 @@ function axisTableRows(result: TestResult): string {
   const axes = readAllAxes(result.scores, contentPack);
   return axes
     .map(
-      (axis) => `<tr>
+      (axis) => `<tr data-testid="axis-table-${axis.axis}">
         <th scope="row">${escapeHtml(axis.highLabel)} · ${escapeHtml(axis.lowLabel)}</th>
-        <td>${escapeHtml(axis.leaningLabel)} 쪽</td>
-        <td><strong>${axis.score}</strong><span class="axis-table-max"> / 9</span></td>
+        <td class="axis-table-raw">${escapeHtml(axis.rawText)}</td>
+        <td><strong>${escapeHtml(axis.leaningLabel)} 쪽</strong> <span class="axis-table-score">${axis.leaningScore}/9</span></td>
       </tr>`,
     )
     .join('');
+}
+
+function comparisonPanelHtml(comparison: ResultComparison): string {
+  const sameType = !comparison.typeChanged;
+  const rows = comparison.axes
+    .map((axis) => {
+      const direction = axis.delta > 0 ? 'is-up' : axis.delta < 0 ? 'is-down' : 'is-same';
+      return `<li class="compare-row" data-testid="compare-${axis.axis}">
+        <span class="compare-axis">${escapeHtml(axis.highLabel)} · ${escapeHtml(axis.lowLabel)}</span>
+        <span class="compare-scores">${axis.previous} → ${axis.current}</span>
+        <span class="compare-delta ${direction}">${escapeHtml(axis.deltaLabel)}</span>
+      </li>`;
+    })
+    .join('');
+  return `<section class="panel panel--compare" aria-labelledby="compare-title" data-testid="compare-panel">
+    <h2 class="panel-title" id="compare-title">${icon('chart')}<span>지난 결과와 비교</span></h2>
+    <p class="compare-types">
+      ${
+        sameType
+          ? `<span>지난번에도 <strong>${escapeHtml(comparison.previousTypeName)} (${escapeHtml(comparison.previousTypeCode)})</strong>이었어요.</span>`
+          : `<span class="compare-type-before">${escapeHtml(comparison.previousTypeName)} (${escapeHtml(comparison.previousTypeCode)})</span>
+             <span class="compare-arrow" aria-hidden="true">${icon('arrowRight')}</span>
+             <strong class="compare-type-after">${escapeHtml(comparison.currentTypeName)} (${escapeHtml(comparison.currentTypeCode)})</strong>`
+      }
+    </p>
+    <ul class="compare-list">${rows}</ul>
+    <p class="panel-note">점수가 달라진 건 성장이나 퇴보가 아니에요. 그날의 상황과 컨디션에 따른 차이일 수 있어요.</p>
+    <p class="panel-note panel-note--muted">비교는 왼쪽(아침·계획·함께) 성향 점수 0~9점을 기준으로 해요.</p>
+  </section>`;
 }
 
 export function renderResult(root: HTMLElement, options: { at?: number | null } = {}): () => void {
   const at = options.at ?? null;
   const view = resolveView(at);
 
-  if (view === 'not-found' || view === 'empty' || view === 'old-version') {
+  if (typeof view === 'object' && 'oldVersion' in view) {
+    renderFallback(root, 'old-version', view.oldVersion);
+    return () => {};
+  }
+  if (view === 'not-found' || view === 'empty') {
     renderFallback(root, view);
     return () => {};
   }
@@ -133,12 +171,17 @@ export function renderResult(root: HTMLElement, options: { at?: number | null } 
   const { result, type, isActive, isHistory } = view;
   const data = store.get();
   let theme: CardTheme = data.settings.theme;
+  let tone: Tone = data.settings.tone;
   // 지난 결과에는 이전에 쓰던 별명을 붙이지 않는다. (기기 공유 시 다른 학생의 별명이 섞이지 않도록)
   let nickname = isHistory ? '' : data.settings.nickname;
   let showDate = true;
   let panelMessage: { tone: 'info' | 'error'; text: string } | null = null;
   let saveBusy = false;
   let shareBusy = false;
+
+  const previousResult = findPreviousResult(result, data.results);
+  const comparison = previousResult ? compareResults(previousResult, result) : null;
+  const initialCopy = getTypeCopy(type, tone);
 
   const shareSupported = canShareImage();
   const themeOptions = CARD_THEMES.map((item) => {
@@ -153,8 +196,16 @@ export function renderResult(root: HTMLElement, options: { at?: number | null } 
     </label>`;
   }).join('');
 
+  const toneOptions = TONES.map((item) => {
+    const checked = item === tone;
+    return `<label class="segmented-option">
+      <input type="radio" name="explanation-tone" value="${item}" data-testid="tone-${item}" ${checked ? 'checked' : ''} />
+      <span>${EXPLANATION_TONE_LABELS[item]}</span>
+    </label>`;
+  }).join('');
+
   root.innerHTML = `
-    <div class="page result-page" data-result-mode="${isActive ? 'active' : 'history'}">
+    <div class="page result-page" data-result-mode="${isActive ? 'active' : 'history'}" data-tone="${tone}">
       <header class="result-head">
         <div class="result-head-copy">
           <p class="eyebrow">
@@ -165,7 +216,7 @@ export function renderResult(root: HTMLElement, options: { at?: number | null } 
             <span class="result-code">${escapeHtml(type.code)}</span>
             <span class="result-name" data-testid="result-name">${escapeHtml(type.name)}</span>
           </h1>
-          <p class="result-sub">카드를 꾸미고 저장한 뒤, 오늘 해볼 실험 하나를 골라 실천해 봐요.</p>
+          <p class="result-sub">카드를 꾸미고 저장한 뒤, 오늘 해볼 실험 하나를 골라 실천해 봐요. 결과는 오늘 컨디션에 따라 달라질 수 있어요.</p>
         </div>
         <a class="btn btn-ghost result-home-link" href="#/home">${icon('home')}<span>홈으로</span></a>
       </header>
@@ -175,7 +226,7 @@ export function renderResult(root: HTMLElement, options: { at?: number | null } 
           <div class="card-fit" data-card-fit>
             <div class="card-scaler" data-card-scaler>
               <div class="card-scale" data-card-scale>
-                ${renderCardFace(result, { theme })}
+                ${renderCardFace(result, { theme, tone })}
               </div>
             </div>
           </div>
@@ -198,6 +249,12 @@ export function renderResult(root: HTMLElement, options: { at?: number | null } 
             <fieldset class="field">
               <legend class="field-label">카드 테마</legend>
               <div class="theme-options">${themeOptions}</div>
+            </fieldset>
+
+            <fieldset class="field">
+              <legend class="field-label">설명 말투</legend>
+              <div class="segmented tone-segmented">${toneOptions}</div>
+              <p class="field-help">같은 유형이라도 설명·팁·실험 문구가 말투에 맞게 바뀌어요. 카드와 요약에 바로 반영돼요.</p>
             </fieldset>
 
             <label class="check-row">
@@ -232,16 +289,25 @@ export function renderResult(root: HTMLElement, options: { at?: number | null } 
             </a>
           </section>
 
+          <section class="panel panel--experiment" aria-labelledby="experiment-panel-title">
+            <h2 class="panel-title" id="experiment-panel-title">${icon('target')}<span>오늘 해볼 실험</span></h2>
+            <p class="experiment-panel-text" data-testid="experiment-panel-text">${escapeHtml(initialCopy.todayExperiment)}</p>
+            <div class="experiment-panel-actions" data-experiment-panel-actions></div>
+            <p class="panel-help" data-experiment-panel-help></p>
+          </section>
+
+          ${comparison ? comparisonPanelHtml(comparison) : ''}
+
           <section class="panel panel--table">
-            <h2 class="panel-title">${icon('target')}<span>세 축 점수 한눈에 보기</span></h2>
+            <h2 class="panel-title">${icon('compass')}<span>세 축 점수 한눈에 보기</span></h2>
             <table class="axis-table">
-              <caption class="sr-only">세 가지 공부 성향 축의 점수, 각 0에서 9점</caption>
+              <caption class="sr-only">세 가지 공부 성향 축의 점수. 왼쪽(아침·계획·함께)과 오른쪽(저녁·즉흥·혼자) 점수를 각각 0에서 9점으로 표시하고, 가까운 쪽 점수를 함께 적습니다.</caption>
               <thead>
-                <tr><th scope="col">축</th><th scope="col">가까운 쪽</th><th scope="col">점수</th></tr>
+                <tr><th scope="col">축</th><th scope="col">양쪽 점수</th><th scope="col">가까운 쪽</th></tr>
               </thead>
               <tbody>${axisTableRows(result)}</tbody>
             </table>
-            <p class="panel-note">${escapeHtml(contentPack.disclaimer)}</p>
+            <p class="panel-note">${escapeHtml(contentPack.disclaimer)} 오늘 컨디션이나 상황에 따라 결과가 달라질 수 있어요. 점수는 나를 평가하는 값이 아니에요.</p>
           </section>
 
           ${
@@ -273,13 +339,72 @@ export function renderResult(root: HTMLElement, options: { at?: number | null } 
   const fitEl = query<HTMLElement>(root, '[data-card-fit]');
   const scalerEl = query<HTMLElement>(root, '[data-card-scaler]');
   const scaleEl = query<HTMLElement>(root, '[data-card-scale]');
-  const cardEl = query<HTMLElement>(root, '[data-testid="character-card"]');
+  let cardEl = query<HTMLElement>(root, '[data-testid="character-card"]');
   const titleEl = query<HTMLElement>(root, '#result-title');
   titleEl.focus({ preventScroll: true });
 
   applyCardNickname(cardEl, nickname);
   applyCardDate(cardEl, result.answeredAt, showDate);
-  const stopFit = setupCardFit(fitEl, scalerEl, scaleEl, cardEl);
+  let stopFit = setupCardFit(fitEl, scalerEl, scaleEl, cardEl);
+
+  // 설명 말투가 바뀌면 카드 내용이 여러 곳 바뀌므로 카드 DOM을 다시 그리고 높이를 다시 맞춘다.
+  const refreshCardFace = () => {
+    stopFit();
+    scaleEl.innerHTML = renderCardFace(result, { theme, tone });
+    cardEl = query<HTMLElement>(root, '[data-testid="character-card"]');
+    applyCardNickname(cardEl, nickname);
+    applyCardDate(cardEl, result.answeredAt, showDate);
+    stopFit = setupCardFit(fitEl, scalerEl, scaleEl, cardEl);
+  };
+
+  // --- 오늘 해볼 실험 저장 패널 ---
+  const experimentTextEl = query<HTMLElement>(root, '[data-testid="experiment-panel-text"]');
+  const experimentActionsEl = query<HTMLElement>(root, '[data-experiment-panel-actions]');
+  const experimentHelpEl = query<HTMLElement>(root, '[data-experiment-panel-help]');
+
+  const syncExperimentPanel = () => {
+    const copy = getTypeCopy(type, tone);
+    experimentTextEl.textContent = copy.todayExperiment;
+    const entry = store
+      .get()
+      .experiments.find((item) => item.sourceAnsweredAt === result.answeredAt);
+    if (!entry) {
+      experimentActionsEl.innerHTML = `<button class="btn btn-secondary btn-block" id="save-experiment" type="button" data-testid="save-experiment">
+        ${icon('book')}<span>이 실험 해보기</span>
+      </button>`;
+      experimentHelpEl.textContent =
+        '실험 노트에 저장해 두고 3일 뒤에 스스로 돌아볼 수 있어요. 이 기기에만 저장되고, 점수나 순위는 없어요.';
+      return;
+    }
+    experimentActionsEl.innerHTML = `<a class="btn btn-secondary btn-block" href="#/experiments" data-testid="open-experiment-note">
+      ${icon('book')}<span>실험 노트에서 보기</span>
+    </a>`;
+    if (entry.status === 'done') {
+      experimentHelpEl.textContent = '이미 해낸 실험으로 실험 노트에 기록되어 있어요.';
+    } else if (isExperimentDue(entry)) {
+      experimentHelpEl.textContent = `${formatDateKo(entry.createdAt)}에 저장했어요. 지금 돌아볼 수 있어요.`;
+    } else {
+      experimentHelpEl.textContent = `${formatDateKo(entry.createdAt)}에 저장했어요. ${Math.max(1, daysUntilDue(entry))}일 뒤에 돌아볼 수 있어요.`;
+    }
+  };
+
+  experimentActionsEl.addEventListener('click', (event) => {
+    const target = event.target;
+    if (!(target instanceof Element) || !target.closest('#save-experiment')) return;
+    const copy = getTypeCopy(type, tone);
+    const added = store.addExperiment({
+      typeCode: result.typeCode,
+      sourceAnsweredAt: result.answeredAt,
+      experiment: copy.todayExperiment,
+    });
+    syncExperimentPanel();
+    if (added.created) {
+      toast('실험 노트에 저장했어요. 3일 뒤에 돌아볼게요.', 'success');
+      announce('오늘 해볼 실험을 실험 노트에 저장했어요. 3일 뒤에 홈에서 다시 물어볼게요.');
+    }
+  });
+
+  syncExperimentPanel();
 
   // --- 별명 ---
   const nicknameInput = query<HTMLInputElement>(root, '#nickname-input');
@@ -337,7 +462,9 @@ export function renderResult(root: HTMLElement, options: { at?: number | null } 
   });
 
   // --- 테마 ---
-  const themeInputs = Array.from(root.querySelectorAll<HTMLInputElement>('input[name="card-theme"]'));
+  const themeInputs = Array.from(
+    root.querySelectorAll<HTMLInputElement>('input[name="card-theme"]'),
+  );
   const themeBodies = root.querySelectorAll<HTMLElement>('.theme-option-body');
   themeBodies.forEach((body) => {
     const bg = body.querySelector<HTMLElement>('.theme-swatch-bg');
@@ -359,6 +486,42 @@ export function renderResult(root: HTMLElement, options: { at?: number | null } 
         // 무시
       }
     });
+  });
+
+  // --- 설명 말투 ---
+  const resultPageEl = query<HTMLElement>(root, '.result-page');
+  const toneInputs = Array.from(
+    root.querySelectorAll<HTMLInputElement>('input[name="explanation-tone"]'),
+  );
+  toneInputs.forEach((input) => {
+    input.addEventListener('change', () => {
+      if (!input.checked) return;
+      tone = input.value as Tone;
+      resultPageEl.dataset.tone = tone;
+      try {
+        store.updateSettings({ tone });
+      } catch {
+        // 무시
+      }
+      refreshCardFace();
+      syncExperimentPanel();
+      announce(
+        `설명 말투를 ${EXPLANATION_TONE_LABELS[tone]}로 바꿨어요. 카드와 요약에 반영했어요.`,
+      );
+    });
+  });
+
+  // 설정 대화상자에서 말투를 바꾼 경우에도 카드와 실험 패널을 바로 맞춘다.
+  const stopSettingsSync = store.subscribe(() => {
+    const nextTone = store.get().settings.tone;
+    if (nextTone === tone) return;
+    tone = nextTone;
+    resultPageEl.dataset.tone = tone;
+    toneInputs.forEach((input) => {
+      input.checked = input.value === tone;
+    });
+    refreshCardFace();
+    syncExperimentPanel();
   });
 
   // --- 날짜 표시 ---
@@ -395,7 +558,7 @@ export function renderResult(root: HTMLElement, options: { at?: number | null } 
   });
 
   query<HTMLButtonElement>(root, '#copy-summary').addEventListener('click', async () => {
-    const copied = await copyTextSummary(result, { nickname: nickname || undefined });
+    const copied = await copyTextSummary(result, { nickname: nickname || undefined, tone });
     if (copied) {
       toast('텍스트 요약을 복사했어요.', 'success');
       announce('텍스트 요약을 클립보드에 복사했어요.');
@@ -457,7 +620,8 @@ export function renderResult(root: HTMLElement, options: { at?: number | null } 
         statusEl.dataset.state = panelMessage.tone === 'error' ? 'error' : 'idle';
         statusEl.classList.add(panelMessage.tone === 'error' ? 'is-error' : 'is-info');
       } else {
-        statusEl.textContent = '아직 추가하지 않았어요. 버튼을 누르면 이 유형 1명이 익명으로 더해져요.';
+        statusEl.textContent =
+          '아직 추가하지 않았어요. 버튼을 누르면 이 유형 1명이 익명으로 더해져요.';
       }
     };
 
@@ -467,7 +631,10 @@ export function renderResult(root: HTMLElement, options: { at?: number | null } 
       if (current.added) {
         const removed = store.removeActiveResultFromClass();
         if (removed.ok) {
-          panelMessage = { tone: 'info', text: '추가를 취소했어요. 같은 카드는 다시 한 번만 추가할 수 있어요.' };
+          panelMessage = {
+            tone: 'info',
+            text: '추가를 취소했어요. 같은 카드는 다시 한 번만 추가할 수 있어요.',
+          };
           syncClassPanel();
           announce('학급 분포에서 이 카드의 추가를 취소했어요.');
         }
@@ -515,5 +682,6 @@ export function renderResult(root: HTMLElement, options: { at?: number | null } 
   return () => {
     stopFit();
     stopClassSync?.();
+    stopSettingsSync();
   };
 }

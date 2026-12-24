@@ -1,7 +1,15 @@
-import { contentPack } from '../domain/content';
+import {
+  getPwaState,
+  offlineStatusLabel,
+  type PwaState,
+  promptPwaInstall,
+  subscribePwa,
+} from '../app/pwa';
 import { store } from '../app/store';
+import { contentPack } from '../domain/content';
+import { EXPLANATION_TONE_LABELS, type FontSizeSetting, TONES, type Tone } from '../domain/types';
 import { openConfirmDialog } from './dialogs';
-import { query } from './dom';
+import { announce, isIosLike, query } from './dom';
 import { icon } from './icons';
 
 export interface SettingsDialogCallbacks {
@@ -9,14 +17,35 @@ export interface SettingsDialogCallbacks {
   onDataReset: () => void;
 }
 
-/** 설정 대화상자: 모션 줄이기, 글자 크기, 안내·면책, 데이터 초기화(2차 확인). */
+function installAreaHtml(state: PwaState): string {
+  if (state.installed) {
+    return `<p class="settings-install-note">${icon('check')}<span>앱으로 실행 중이에요. 홈 화면에서 바로 열 수 있어요.</span></p>`;
+  }
+  if (state.installAvailable) {
+    return `<button class="btn btn-primary btn-block" id="install-app" type="button" data-testid="install-app">${icon('download')}<span>홈 화면에 설치</span></button>
+      <p class="field-help">설치하면 앱처럼 열리고 오프라인에서도 사용할 수 있어요.</p>`;
+  }
+  if (isIosLike()) {
+    return `<p class="settings-install-note">${icon('info')}<span>아이폰·아이패드는 브라우저의 <strong>공유</strong> 버튼을 누른 뒤 <strong>홈 화면에 추가</strong>를 선택하세요.</span></p>`;
+  }
+  return `<p class="settings-install-note">${icon('info')}<span>브라우저 메뉴에서 <strong>앱 설치</strong> 또는 <strong>홈 화면에 추가</strong>를 선택하면 앱처럼 열 수 있어요.</span></p>`;
+}
+
+/** 설정 대화상자: 보기·움직임·말투, 앱 설치·오프라인, 안내·면책, 데이터 초기화(2차 확인). */
 export function openSettingsDialog(callbacks: SettingsDialogCallbacks): void {
   if (document.querySelector('dialog.settings-modal[open]')) return;
   const settings = store.get().settings;
   const osReducedMotion =
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const version = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '1.0.0';
+  const version = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '1.1.0';
+
+  const toneOptions = TONES.map(
+    (tone) => `<label class="segmented-option">
+      <input type="radio" name="setting-tone" value="${tone}" data-testid="setting-tone-${tone}" ${settings.tone === tone ? 'checked' : ''} />
+      <span>${EXPLANATION_TONE_LABELS[tone]}</span>
+    </label>`,
+  ).join('');
 
   const dialog = document.createElement('dialog');
   dialog.className = 'modal settings-modal';
@@ -32,7 +61,7 @@ export function openSettingsDialog(callbacks: SettingsDialogCallbacks): void {
     </div>
 
     <section class="settings-section" aria-labelledby="settings-view-title">
-      <h3 class="settings-section-title" id="settings-view-title">${icon('settings')}<span>보기 · 움직임</span></h3>
+      <h3 class="settings-section-title" id="settings-view-title">${icon('settings')}<span>보기 · 움직임 · 말투</span></h3>
 
       <label class="switch-row" for="setting-reduced-motion">
         <span class="switch-text">
@@ -60,6 +89,19 @@ export function openSettingsDialog(callbacks: SettingsDialogCallbacks): void {
         </div>
         <p class="switch-help">문항, 선택지, 결과 카드 글자가 1.25배 커져요.</p>
       </fieldset>
+
+      <fieldset class="settings-fieldset">
+        <legend class="switch-label">설명 말투</legend>
+        <div class="segmented tone-segmented" role="radiogroup" aria-label="설명 말투">${toneOptions}</div>
+        <p class="switch-help">결과 카드의 설명·팁·실험 문구가 선택한 말투로 바뀌어요.</p>
+      </fieldset>
+    </section>
+
+    <section class="settings-section" aria-labelledby="settings-pwa-title">
+      <h3 class="settings-section-title" id="settings-pwa-title">${icon('download')}<span>앱 설치 · 오프라인</span></h3>
+      <p class="settings-pwa-status"><span>오프라인 상태</span><strong data-pwa-offline data-testid="settings-offline-status">${offlineStatusLabel(getPwaState().offlineStatus)}</strong></p>
+      <p class="settings-copy">첫 방문 후에는 인터넷 없이도 테스트·카드·실험 노트·학급 분포를 쓸 수 있어요. 새 버전이 준비되면 화면 아래에서 알려 드려요.</p>
+      <div class="settings-install-area" data-pwa-install>${installAreaHtml(getPwaState())}</div>
     </section>
 
     <section class="settings-section" aria-labelledby="settings-about-title">
@@ -75,7 +117,7 @@ export function openSettingsDialog(callbacks: SettingsDialogCallbacks): void {
 
     <section class="settings-section settings-section--danger" aria-labelledby="settings-data-title">
       <h3 class="settings-section-title" id="settings-data-title">${icon('trash')}<span>데이터 초기화</span></h3>
-      <p class="settings-copy">지난 결과, 학급 분포, 별명, 설정을 이 기기에서 모두 지워요. 되돌릴 수 없어요.</p>
+      <p class="settings-copy">지난 결과, 실험 노트, 학급 분포, 별명, 설정을 이 기기에서 모두 지워요. 되돌릴 수 없어요.</p>
       <button type="button" class="btn btn-danger-ghost btn-block" id="reset-all-data" data-testid="reset-all-data">${icon('trash')}<span>이 기기의 데이터 모두 지우기</span></button>
     </section>
 
@@ -93,9 +135,32 @@ export function openSettingsDialog(callbacks: SettingsDialogCallbacks): void {
       close();
       return;
     }
-    if (target instanceof Element && target.closest('[data-action="close"]')) close();
+    if (!(target instanceof Element)) return;
+    if (target.closest('#install-app')) {
+      void (async () => {
+        const outcome = await promptPwaInstall();
+        if (outcome === 'accepted') {
+          announce('홈 화면에 설치를 시작했어요.');
+        } else if (outcome === 'dismissed') {
+          announce('설치를 취소했어요. 나중에 설정에서 다시 설치할 수 있어요.');
+        }
+      })();
+      return;
+    }
+    if (target.closest('[data-action="close"]')) close();
   });
-  dialog.addEventListener('close', () => dialog.remove());
+
+  const offlineEl = query<HTMLElement>(dialog, '[data-pwa-offline]');
+  const installAreaEl = query<HTMLElement>(dialog, '[data-pwa-install]');
+  const stopPwa = subscribePwa((state) => {
+    offlineEl.textContent = offlineStatusLabel(state.offlineStatus);
+    installAreaEl.innerHTML = installAreaHtml(state);
+  });
+
+  dialog.addEventListener('close', () => {
+    stopPwa();
+    dialog.remove();
+  });
 
   const motionInput = query<HTMLInputElement>(dialog, '#setting-reduced-motion');
   motionInput.addEventListener('change', () => {
@@ -103,19 +168,35 @@ export function openSettingsDialog(callbacks: SettingsDialogCallbacks): void {
     callbacks.onSettingsChanged();
   });
 
-  const fontInputs = Array.from(dialog.querySelectorAll<HTMLInputElement>('input[name="setting-font-size"]'));
+  const fontInputs = Array.from(
+    dialog.querySelectorAll<HTMLInputElement>('input[name="setting-font-size"]'),
+  );
   fontInputs.forEach((input) => {
     input.addEventListener('change', () => {
       if (!input.checked) return;
-      store.updateSettings({ fontSize: input.value === 'lg' ? 'lg' : 'md' });
+      const value: FontSizeSetting = input.value === 'lg' ? 'lg' : 'md';
+      store.updateSettings({ fontSize: value });
       callbacks.onSettingsChanged();
+    });
+  });
+
+  const toneInputs = Array.from(
+    dialog.querySelectorAll<HTMLInputElement>('input[name="setting-tone"]'),
+  );
+  toneInputs.forEach((input) => {
+    input.addEventListener('change', () => {
+      if (!input.checked) return;
+      const tone: Tone = input.value === 'senior' ? 'senior' : 'basic';
+      store.updateSettings({ tone });
+      callbacks.onSettingsChanged();
+      announce(`설명 말투를 ${EXPLANATION_TONE_LABELS[tone]}로 바꿨어요.`);
     });
   });
 
   query<HTMLButtonElement>(dialog, '#reset-all-data').addEventListener('click', async () => {
     const confirmed = await openConfirmDialog({
       title: '이 기기의 데이터를 모두 지울까요?',
-      message: '지난 결과 카드, 학급 분포, 별명, 설정이 모두 사라져요.',
+      message: '지난 결과 카드, 실험 노트, 학급 분포, 별명, 설정이 모두 사라져요.',
       detail: '되돌릴 수 없어요. 지금 보고 있는 결과 화면도 닫히고 시작 화면으로 돌아가요.',
       confirmLabel: '모두 지우기',
       cancelLabel: '취소',
@@ -130,6 +211,5 @@ export function openSettingsDialog(callbacks: SettingsDialogCallbacks): void {
   });
 
   dialog.showModal();
-  const closeBtn = dialog.querySelector<HTMLButtonElement>('.icon-close-btn');
-  closeBtn?.focus();
+  dialog.querySelector<HTMLButtonElement>('.icon-close-btn')?.focus();
 }

@@ -175,16 +175,7 @@ describe('scoreTest: 축 점수와 유형 코드', () => {
 
     expect(reached.size).toBe(8);
     expect([...reached].sort()).toEqual([...getReachableTypeCodes(contentPack)].sort());
-    expect([...reached].sort()).toEqual([
-      'EIS',
-      'EIT',
-      'EPS',
-      'EPT',
-      'MIS',
-      'MIT',
-      'MPS',
-      'MPT',
-    ]);
+    expect([...reached].sort()).toEqual(['EIS', 'EIT', 'EPS', 'EPT', 'MIS', 'MIT', 'MPS', 'MPT']);
   });
 
   it('응답이 빠졌거나 정의되지 않은 값이면 결과를 만들지 않고 오류를 던진다', () => {
@@ -192,9 +183,9 @@ describe('scoreTest: 축 점수와 유형 코드', () => {
     delete missing.q5;
     expect(() => scoreTest(missing, contentPack, 1)).toThrow(/q5/);
 
-    expect(() =>
-      scoreTest({ ...ZERO_ANSWERS, q1: 9 as AnswerValue }, contentPack, 1),
-    ).toThrow(/q1/);
+    expect(() => scoreTest({ ...ZERO_ANSWERS, q1: 9 as AnswerValue }, contentPack, 1)).toThrow(
+      /q1/,
+    );
 
     expect(() =>
       scoreTest({ ...ZERO_ANSWERS, q9: '2' as unknown as AnswerValue }, contentPack, 1),
@@ -203,25 +194,47 @@ describe('scoreTest: 축 점수와 유형 코드', () => {
 });
 
 describe('readAxis: 카드에 쓰는 축 문장', () => {
-  it('5점 이상은 앞쪽 성향, 4점 이하는 뒤쪽 성향으로 읽는다', () => {
+  it('5점 이상은 앞쪽 성향, 4점 이하는 뒤쪽 성향으로 읽고 가까운 쪽 점수와 양쪽 점수를 함께 준다', () => {
     const morningHigh = readAxis('morning', 6, contentPack);
     expect(morningHigh.isHigh).toBe(true);
     expect(morningHigh.text).toBe('아침 쪽 6/9');
+    expect(morningHigh.rawText).toBe('아침 6 · 저녁 3');
+    expect(morningHigh.leaningScore).toBe(6);
+    expect(morningHigh.otherScore).toBe(3);
     expect(morningHigh.leaningLabel).toBe('아침');
     expect(morningHigh.otherLabel).toBe('저녁');
 
     const morningLow = readAxis('morning', 4, contentPack);
     expect(morningLow.isHigh).toBe(false);
-    expect(morningLow.text).toBe('저녁 쪽 · 아침 4/9');
+    // 원점수는 4점(아침 기준)이지만, 가까운 쪽은 저녁이므로 저녁에서 센 5/9로 표시한다.
+    expect(morningLow.score).toBe(4);
+    expect(morningLow.text).toBe('저녁 쪽 5/9');
+    expect(morningLow.rawText).toBe('아침 4 · 저녁 5');
+    expect(morningLow.leaningScore).toBe(5);
+    expect(morningLow.otherScore).toBe(4);
     expect(morningLow.leaningLabel).toBe('저녁');
     expect(morningLow.otherLabel).toBe('아침');
 
     const together = readAllAxes({ morning: 6, planner: 3, together: 7 }, contentPack);
     expect(together.map((axis) => axis.text)).toEqual([
       '아침 쪽 6/9',
-      '즉흥 쪽 · 계획 3/9',
+      '즉흥 쪽 6/9',
       '함께 쪽 7/9',
     ]);
+    expect(together.map((axis) => axis.rawText)).toEqual([
+      '아침 6 · 저녁 3',
+      '계획 3 · 즉흥 6',
+      '함께 7 · 혼자 2',
+    ]);
+  });
+
+  it('점수 4와 5 경계에서 가까운 쪽 점수는 각각 5/9로 같고 가까운 쪽 라벨만 바뀐다', () => {
+    const four = readAxis('planner', 4, contentPack);
+    const five = readAxis('planner', 5, contentPack);
+    expect(four.text).toBe('즉흥 쪽 5/9');
+    expect(five.text).toBe('계획 쪽 5/9');
+    expect(four.rawText).toBe('계획 4 · 즉흥 5');
+    expect(five.rawText).toBe('계획 5 · 즉흥 4');
   });
 
   it('축 점수 범위를 벗어나면 오류를 던진다', () => {

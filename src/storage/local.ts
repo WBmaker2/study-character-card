@@ -1,15 +1,18 @@
-import { emptyTypeCounts, sanitizeCount, totalParticipants } from '../domain/distribution';
+import { emptyTypeCounts, sanitizeCount } from '../domain/distribution';
+import { MAX_EXPERIMENTS, normalizeExperiment } from '../domain/experiments';
 import { readStoredNickname } from '../domain/nickname';
 import {
-  CARD_THEMES,
-  DEFAULT_SETTINGS,
-  TYPE_CODES,
   type AxisScores,
+  CARD_THEMES,
   type CardTheme,
   type ClassCounts,
+  DEFAULT_SETTINGS,
+  type ExperimentEntry,
   type FontSizeSetting,
   type Settings,
   type TestResult,
+  type Tone,
+  TYPE_CODES,
   type TypeCode,
 } from '../domain/types';
 
@@ -20,7 +23,9 @@ export const storageKeys = {
   classCounts: `${STORAGE_NAMESPACE}:classCounts`,
   settings: `${STORAGE_NAMESPACE}:settings`,
   lastNickname: `${STORAGE_NAMESPACE}:lastNickname`,
+  experiments: `${STORAGE_NAMESPACE}:experiments`,
   session: `${STORAGE_NAMESPACE}:session`,
+  classLocked: `${STORAGE_NAMESPACE}:classLocked`,
 } as const;
 
 export const MAX_STORED_RESULTS = 5;
@@ -45,6 +50,19 @@ export class MemoryStorage implements KeyValueStorage {
 
   removeItem(key: string): void {
     this.data.delete(key);
+  }
+}
+
+/** localStorage에 실제로 저장할 수 있는 환경인지 확인한다. (사생활 보호 모드·용량 차단 등 구분) */
+export function isPersistentStorageAvailable(): boolean {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    const probe = `${STORAGE_NAMESPACE}:probe`;
+    window.localStorage.setItem(probe, '1');
+    window.localStorage.removeItem(probe);
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -101,8 +119,11 @@ export function normalizeResult(value: unknown): TestResult | null {
   if (!isRecord(scores)) return null;
   const { morning, planner, together } = scores;
   if (!isScore(morning) || !isScore(planner) || !isScore(together)) return null;
-  if (typeof answeredAt !== 'number' || !Number.isFinite(answeredAt) || answeredAt <= 0) return null;
-  if (contentVersion !== 1) return null;
+  if (typeof answeredAt !== 'number' || !Number.isFinite(answeredAt) || answeredAt <= 0)
+    return null;
+  // 이전 버전 콘텐츠로 만든 결과도 보존한다. 화면에서 "이전 버전" 안내를 보여 줄 수 있도록 숫자만 확인한다.
+  if (typeof contentVersion !== 'number' || !Number.isInteger(contentVersion) || contentVersion < 1)
+    return null;
   return {
     typeCode: typeCode as TypeCode,
     scores: { morning, planner, together } satisfies AxisScores,
@@ -111,7 +132,10 @@ export function normalizeResult(value: unknown): TestResult | null {
   };
 }
 
-export function normalizeClassCounts(value: unknown, fallbackNow: number = Date.now()): ClassCounts {
+export function normalizeClassCounts(
+  value: unknown,
+  fallbackNow: number = Date.now(),
+): ClassCounts {
   if (!isRecord(value) || !isRecord(value.counts)) {
     return { counts: emptyTypeCounts(), total: 0, updatedAt: fallbackNow };
   }
@@ -135,6 +159,7 @@ function normalizeSettings(value: unknown): Settings {
     next.fontSize = value.fontSize as FontSizeSetting;
   }
   if (typeof value.reducedMotion === 'boolean') next.reducedMotion = value.reducedMotion;
+  if (value.tone === 'basic' || value.tone === 'senior') next.tone = value.tone as Tone;
   next.nickname = readStoredNickname(value.nickname);
   return next;
 }
@@ -144,7 +169,14 @@ export interface ActiveSession {
   added: boolean;
 }
 
-export function createLocalStore(storage: KeyValueStorage) {
+export interface LocalStoreOptions {
+  /** localStorage에 실제 저장되는 환경인지. MemoryStorage 폴백이면 false. */
+  persistent?: boolean;
+}
+
+export function createLocalStore(storage: KeyValueStorage, options: LocalStoreOptions = {}) {
+  const persistent = options.persistent ?? !(storage instanceof MemoryStorage);
+
   const readResults = (): TestResult[] => {
     const parsed = parseJson(storage.getItem(storageKeys.results));
     if (!Array.isArray(parsed)) return [];
@@ -169,7 +201,42 @@ export function createLocalStore(storage: KeyValueStorage) {
     return limited;
   };
 
+  const readExperiments = (): ExperimentEntry[] => {
+    const parsed = parseJson(storage.getItem(storageKeys.experiments));
+    if (!Array.isArray(parsed)) return [];
+    const entries: ExperimentEntry[] = [];
+    const seen = new Set<string>();
+    for (const item of parsed) {
+      const normalized = normalizeExperiment(item);
+      if (!normalized) continue;
+      if (
+        seen.has(normalized.id) ||
+        entries.some((entry) => entry.sourceAnsweredAt === normalized.sourceAnsweredAt)
+      ) {
+        continue;
+      }
+      seen.add(normalized.id);
+      entries.push(normalized);
+      if (entries.length >= MAX_EXPERIMENTS) break;
+    }
+    return entries.sort((a, b) => b.createdAt - a.createdAt);
+  };
+
+  const writeExperiments = (entries: ExperimentEntry[]): ExperimentEntry[] => {
+    const limited = [...entries]
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .slice(0, MAX_EXPERIMENTS);
+    try {
+      storage.setItem(storageKeys.experiments, JSON.stringify(limited));
+    } catch {
+      // 무시
+    }
+    return limited;
+  };
+
   return {
+    persistent,
+
     loadResults(): TestResult[] {
       return readResults();
     },
@@ -182,6 +249,12 @@ export function createLocalStore(storage: KeyValueStorage) {
       const next = [normalized, ...existing]
         .sort((a, b) => b.answeredAt - a.answeredAt)
         .slice(0, MAX_STORED_RESULTS);
+      return writeResults(next);
+    },
+
+    /** 지난 결과 하나를 삭제한다. */
+    removeResult(answeredAt: number): TestResult[] {
+      const next = readResults().filter((item) => item.answeredAt !== answeredAt);
       return writeResults(next);
     },
 
@@ -223,7 +296,9 @@ export function createLocalStore(storage: KeyValueStorage) {
       if (!isRecord(parsed)) {
         // settings가 없으면 :lastNickname에 남은 별명만 복구한다.
         const settings = normalizeSettings(null);
-        settings.nickname = readStoredNickname(parseJson(storage.getItem(storageKeys.lastNickname)));
+        settings.nickname = readStoredNickname(
+          parseJson(storage.getItem(storageKeys.lastNickname)),
+        );
         return settings;
       }
       return normalizeSettings(parsed);
@@ -233,7 +308,8 @@ export function createLocalStore(storage: KeyValueStorage) {
       const normalized = normalizeSettings(settings);
       try {
         storage.setItem(storageKeys.settings, JSON.stringify(normalized));
-        if (normalized.nickname) storage.setItem(storageKeys.lastNickname, JSON.stringify(normalized.nickname));
+        if (normalized.nickname)
+          storage.setItem(storageKeys.lastNickname, JSON.stringify(normalized.nickname));
         else storage.removeItem(storageKeys.lastNickname);
       } catch {
         // 무시
@@ -241,9 +317,38 @@ export function createLocalStore(storage: KeyValueStorage) {
       return normalized;
     },
 
+    loadExperiments(): ExperimentEntry[] {
+      return readExperiments();
+    },
+
+    /** 실험을 저장하거나(새 항목) 같은 id의 항목을 바꾼다. sourceAnsweredAt 중복은 새로 넣지 않는다. */
+    saveExperiment(entry: ExperimentEntry): ExperimentEntry[] {
+      const normalized = normalizeExperiment(entry);
+      if (!normalized) return readExperiments();
+      const existing = readExperiments();
+      const duplicate = existing.find(
+        (item) =>
+          item.id === normalized.id ||
+          (item.sourceAnsweredAt === normalized.sourceAnsweredAt && item.id !== normalized.id),
+      );
+      const without = existing.filter(
+        (item) =>
+          item.id !== normalized.id && item.sourceAnsweredAt !== normalized.sourceAnsweredAt,
+      );
+      const saved =
+        duplicate && duplicate.id !== normalized.id
+          ? { ...normalized, id: duplicate.id }
+          : normalized;
+      return writeExperiments([saved, ...without]);
+    },
+
+    deleteExperiment(id: string): ExperimentEntry[] {
+      return writeExperiments(readExperiments().filter((entry) => entry.id !== id));
+    },
+
     clearAllData(): void {
       for (const key of Object.values(storageKeys)) {
-        if (key === storageKeys.session) continue;
+        if (key === storageKeys.session || key === storageKeys.classLocked) continue;
         try {
           storage.removeItem(key);
         } catch {
@@ -282,12 +387,28 @@ export function createSessionStore(storage: KeyValueStorage) {
         // 무시
       }
     },
+    loadClassLocked(): boolean {
+      return storage.getItem(storageKeys.classLocked) === '1';
+    },
+    saveClassLocked(locked: boolean): void {
+      try {
+        if (locked) storage.setItem(storageKeys.classLocked, '1');
+        else storage.removeItem(storageKeys.classLocked);
+      } catch {
+        // 무시
+      }
+    },
+    clearAll(): void {
+      for (const key of [storageKeys.session, storageKeys.classLocked]) {
+        try {
+          storage.removeItem(key);
+        } catch {
+          // 무시
+        }
+      }
+    },
   };
 }
 
 export type LocalStore = ReturnType<typeof createLocalStore>;
 export type SessionStore = ReturnType<typeof createSessionStore>;
-
-export function sumStoredClassCounts(data: Pick<ClassCounts, 'counts'>): number {
-  return totalParticipants(data.counts);
-}

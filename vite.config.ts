@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
-const pkg = JSON.parse(
-  readFileSync(new URL('./package.json', import.meta.url), 'utf8'),
-) as { version: string };
+const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
+  version: string;
+};
 
 /**
  * Phase 1은 네트워크 요청 0건인 정적 앱이다.
@@ -60,7 +60,9 @@ export default defineConfig({
   plugins: [
     productionCspPlugin(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // 새 서비스 워커가 준비되면 사용자에게 알리고, '새로고침'을 누를 때만 활성화한다.
+      // (자동으로 바꾸면 열려 있던 페이지가 사라진 지연 로딩 청크를 요청할 수 있음)
+      registerType: 'prompt',
       injectRegister: null,
       manifest: false,
       includeAssets: [
@@ -73,10 +75,12 @@ export default defineConfig({
       ],
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
+        // 공유 미리보기용 OG 이미지는 오프라인 캐시에 넣지 않는다. (첫 방문 전송량 절약)
+        globIgnores: ['og-image.png'],
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
         clientsClaim: true,
-        skipWaiting: true,
+        skipWaiting: false,
       },
       devOptions: {
         enabled: false,

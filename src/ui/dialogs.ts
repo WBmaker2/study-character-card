@@ -1,4 +1,4 @@
-import { icon, type IconName } from './icons';
+import { type IconName, icon } from './icons';
 
 export interface ConfirmDialogOptions {
   title: string;

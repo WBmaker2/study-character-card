@@ -5,6 +5,8 @@ import {
   getQuestion,
   getReachableTypeCodes,
   getType,
+  getTypeCopy,
+  getTypeCopyByCode,
   getTypeOrNull,
   validateContentPack,
 } from '../../src/domain/content';
@@ -87,7 +89,13 @@ describe('콘텐츠팩 기본 구조', () => {
       expect(type.togetherTip.length).toBeGreaterThanOrEqual(10);
       expect(type.description.length).toBeGreaterThanOrEqual(30);
       expect(type.alias.length).toBeGreaterThanOrEqual(10);
-      for (const field of [type.name, type.alias, type.description, ...type.strengths, ...type.tips]) {
+      for (const field of [
+        type.name,
+        type.alias,
+        type.description,
+        ...type.strengths,
+        ...type.tips,
+      ]) {
         expect(field.trim().length).toBeGreaterThan(0);
       }
     }
@@ -132,6 +140,47 @@ describe('콘텐츠팩 기본 구조', () => {
     expect(getQuestion('q9')?.axis).toBe('together');
     expect(getQuestion('q99')).toBeNull();
   });
+
+  it('모든 유형은 중·고등 말투(senior) 문구를 갖추고 금칙어가 없다', () => {
+    for (const type of contentPack.types) {
+      expect(type.senior.description.length).toBeGreaterThanOrEqual(30);
+      expect(type.senior.description.length).toBeLessThanOrEqual(200);
+      expect(type.senior.tips).toHaveLength(3);
+      expect(type.senior.tips).not.toEqual(type.tips);
+      expect(type.senior.todayExperiment.length).toBeGreaterThanOrEqual(10);
+      expect(type.senior.togetherTip.length).toBeGreaterThanOrEqual(10);
+      const senior = type.senior;
+      const sentences = senior.description.match(/[^.!?]+[.!?]/g) ?? [];
+      expect(sentences.length).toBeGreaterThanOrEqual(2);
+      expect(sentences.length).toBeLessThanOrEqual(3);
+      for (const tip of senior.tips) expect(tip).toMatch(/(요|다)[.!]?$/);
+      const allText = [
+        senior.description,
+        ...senior.tips,
+        senior.todayExperiment,
+        senior.togetherTip,
+      ].join(' ');
+      for (const word of BANNED_WORDS) {
+        expect(allText, `${type.code}.senior "${word}"`).not.toContain(word);
+      }
+    }
+  });
+
+  it('getTypeCopy는 말투에 따라 설명·팁·실험 문구만 바꾸고 이름·강점은 공통으로 둔다', () => {
+    const type = getType('MIT');
+    const basic = getTypeCopy(type, 'basic');
+    const senior = getTypeCopy(type, 'senior');
+    expect(basic.description).toBe(type.description);
+    expect(basic.tips).toEqual(type.tips);
+    expect(senior.description).toBe(type.senior.description);
+    expect(senior.tips).toEqual(type.senior.tips);
+    expect(senior.todayExperiment).toBe(type.senior.todayExperiment);
+    expect(senior.togetherTip).toBe(type.senior.togetherTip);
+    expect(senior.name).toBe(type.name);
+    expect(senior.strengths).toEqual(type.strengths);
+    expect(senior.watchOuts).toEqual(type.watchOuts);
+    expect(getTypeCopyByCode('MIT', 'senior').description).toBe(type.senior.description);
+  });
 });
 
 describe('콘텐츠팩 검증기: 잘못된 콘텐츠를 걸러 낸다', () => {
@@ -145,7 +194,9 @@ describe('콘텐츠팩 검증기: 잘못된 콘텐츠를 걸러 낸다', () => {
     const pack = clonePack();
     pack.questions[0].direction = 'reverse';
     const errors = validateContentPack(pack);
-    expect(errors.some((error) => error.includes('morning') && error.includes('정문항 2개'))).toBe(true);
+    expect(errors.some((error) => error.includes('morning') && error.includes('정문항 2개'))).toBe(
+      true,
+    );
   });
 
   it('유형 코드가 중복되면 실패한다', () => {
@@ -178,7 +229,9 @@ describe('콘텐츠팩 검증기: 잘못된 콘텐츠를 걸러 낸다', () => {
     const pack = clonePack();
     pack.types[0].description = '한 문장만 있어요.';
     const errors = validateContentPack(pack);
-    expect(errors.some((error) => error.includes('2~3문장') || error.includes('30~200자'))).toBe(true);
+    expect(errors.some((error) => error.includes('2~3문장') || error.includes('30~200자'))).toBe(
+      true,
+    );
   });
 
   it('8개 조합 중 하나가 빠지면 실패한다', () => {
@@ -186,5 +239,24 @@ describe('콘텐츠팩 검증기: 잘못된 콘텐츠를 걸러 낸다', () => {
     pack.types[7].code = 'MPS';
     const errors = validateContentPack(pack);
     expect(errors.some((error) => error.includes('EIT'))).toBe(true);
+  });
+
+  it('중·고등 말투가 없거나 규칙을 어기면 실패한다', () => {
+    const pack = clonePack();
+    delete (pack.types[0] as { senior?: unknown }).senior;
+    expect(validateContentPack(pack).some((error) => error.includes('senior'))).toBe(true);
+
+    const pack2 = clonePack();
+    pack2.types[1].senior.description = '너는 천재니까 그냥 해도 돼요.';
+    pack2.types[1].senior.tips = ['하나', '둘', '셋'] as never;
+    const errors = validateContentPack(pack2);
+    expect(errors.some((error) => error.includes('천재'))).toBe(true);
+    expect(errors.some((error) => error.includes('senior.tips'))).toBe(true);
+  });
+
+  it('version은 1 이상의 정수여야 한다', () => {
+    const pack = clonePack();
+    (pack as { version: number }).version = 0;
+    expect(validateContentPack(pack).some((error) => error.includes('version'))).toBe(true);
   });
 });

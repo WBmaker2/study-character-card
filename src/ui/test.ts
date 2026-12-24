@@ -1,8 +1,8 @@
+import { navigate } from '../app/router';
+import { store } from '../app/store';
 import { contentPack } from '../domain/content';
 import { scoreTest, type TestAnswers } from '../domain/scoring';
 import { ANSWER_OPTIONS, type AnswerValue, type QuestionId } from '../domain/types';
-import { navigate } from '../app/router';
-import { store } from '../app/store';
 import { openConfirmDialog } from './dialogs';
 import { announce, escapeHtml, prefersReducedMotion, query, queryAll } from './dom';
 import { icon } from './icons';
@@ -22,6 +22,15 @@ export function renderTest(root: HTMLElement): () => void {
   let finished = false;
   let destroyed = false;
 
+  // 문항 읽어주기(Web Speech API). 지원하지 않는 브라우저에서는 버튼을 숨긴다.
+  const speechSupported =
+    typeof window !== 'undefined' &&
+    'speechSynthesis' in window &&
+    typeof window.SpeechSynthesisUtterance === 'function';
+  let speaking = false;
+  let speakButton: HTMLButtonElement | null = null;
+  let currentQuestionId: QuestionId | null = null;
+
   root.innerHTML = `<div class="test-page"><h1 class="sr-only">공부 캐릭터 카드 테스트</h1><div class="test-shell" id="test-stage"></div></div>`;
   const stage = query<HTMLElement>(root, '#test-stage');
 
@@ -29,6 +38,29 @@ export function renderTest(root: HTMLElement): () => void {
     if (timer !== null) {
       window.clearTimeout(timer);
       timer = null;
+    }
+  };
+
+  const updateSpeakButton = () => {
+    if (!speakButton) return;
+    speakButton.setAttribute('aria-pressed', String(speaking));
+    speakButton.classList.toggle('is-speaking', speaking);
+    const iconEl = speakButton.querySelector<HTMLElement>('.speak-icon');
+    const labelEl = speakButton.querySelector<HTMLElement>('.speak-label');
+    if (iconEl) iconEl.innerHTML = icon(speaking ? 'stop' : 'volume');
+    if (labelEl) labelEl.textContent = speaking ? '읽기 중지' : '문항 읽어주기';
+  };
+
+  /** 읽어주기를 멈추고 상태를 초기화한다. 문항 DOM을 갈아 끼우기 전에도 안전하게 호출한다. */
+  const cancelSpeech = () => {
+    currentQuestionId = null;
+    speaking = false;
+    if (speechSupported) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // 읽어주기 실패는 테스트 진행을 막지 않는다.
+      }
     }
   };
 
@@ -76,6 +108,8 @@ export function renderTest(root: HTMLElement): () => void {
 
   const renderQuestion = (options: { focus: boolean; announceChange: boolean }) => {
     clearTimer();
+    cancelSpeech();
+    speakButton = null;
     awaitingExplicitNext = false;
     const question = questions[index];
     if (!question) return;
@@ -112,6 +146,15 @@ export function renderTest(root: HTMLElement): () => void {
       </div>
 
       <form class="question-form" id="question-form" novalidate>
+        ${
+          speechSupported
+            ? `<div class="question-tools">
+                <button type="button" class="btn btn-secondary btn-sm speak-btn" id="speak-question" data-testid="speak-question" aria-pressed="false">
+                  <span class="speak-icon">${icon('volume')}</span><span class="speak-label">문항 읽어주기</span>
+                </button>
+              </div>`
+            : ''
+        }
         <fieldset class="question-fieldset" id="question-fieldset" tabindex="-1" aria-describedby="test-hint">
           <legend class="question-legend">
             <span class="question-num" aria-hidden="true">Q${index + 1}</span>
@@ -126,7 +169,7 @@ export function renderTest(root: HTMLElement): () => void {
         </div>
       </form>
 
-      <p class="test-hint" id="test-hint">${icon('info')}<span>정답은 없어요. 지금의 나와 가까운 걸 골라요.</span></p>
+      <p class="test-hint" id="test-hint">${icon('info')}<span>정답은 없어요. 평소의 나와 가까운 걸 골라요. 오늘 기분이나 상황에 따라 달라질 수 있어요.</span></p>
     `;
 
     const fill = query<HTMLElement>(stage, '#progress-fill');
@@ -136,6 +179,44 @@ export function renderTest(root: HTMLElement): () => void {
     const form = query<HTMLFormElement>(stage, '#question-form');
     const nextBtn = query<HTMLButtonElement>(stage, '#test-next');
     const backBtn = query<HTMLButtonElement>(stage, '#test-back');
+    currentQuestionId = question.id;
+
+    // --- 문항 읽어주기 ---
+    speakButton = stage.querySelector<HTMLButtonElement>('#speak-question');
+    if (speechSupported && speakButton) {
+      const button = speakButton;
+      updateSpeakButton();
+      button.addEventListener('click', () => {
+        if (!speechSupported) return;
+        if (speaking) {
+          cancelSpeech();
+          updateSpeakButton();
+          announce('문항 읽어주기를 멈췄어요.');
+          return;
+        }
+        try {
+          window.speechSynthesis.cancel();
+          const utterance = new SpeechSynthesisUtterance(question.text);
+          utterance.lang = 'ko-KR';
+          utterance.rate = 0.95;
+          const finishSpeaking = () => {
+            if (currentQuestionId !== question.id) return;
+            speaking = false;
+            updateSpeakButton();
+          };
+          utterance.onend = finishSpeaking;
+          utterance.onerror = finishSpeaking;
+          currentQuestionId = question.id;
+          speaking = true;
+          updateSpeakButton();
+          window.speechSynthesis.speak(utterance);
+          announce('문항을 읽어 드려요.');
+        } catch {
+          speaking = false;
+          updateSpeakButton();
+        }
+      });
+    }
 
     // '이전'으로 돌아왔을 때 이미 고른 답이 있으면, 답을 바꾸지 않고도 다음으로 넘어갈 수 있게 한다.
     const showNextButton = () => {
@@ -174,7 +255,9 @@ export function renderTest(root: HTMLElement): () => void {
         // 키보드 방향키로 답을 골랐다면 바로 넘기지 않고 '다음 문항' 버튼을 보여 준다.
         awaitingExplicitNext = true;
         showNextButton();
-        announce('답을 골랐어요. 다음 문항으로 가려면 Enter를 누르거나 다음 문항 버튼을 눌러 주세요.');
+        announce(
+          '답을 골랐어요. 다음 문항으로 가려면 Enter를 누르거나 다음 문항 버튼을 눌러 주세요.',
+        );
         return;
       }
       awaitingExplicitNext = false;
@@ -196,7 +279,8 @@ export function renderTest(root: HTMLElement): () => void {
       }
       const confirmed = await openConfirmDialog({
         title: '테스트를 그만할까요?',
-        message: '지금까지 고른 답은 저장되지 않아요. 결과 카드를 만들려면 9문항을 모두 답해야 해요.',
+        message:
+          '지금까지 고른 답은 저장되지 않아요. 결과 카드를 만들려면 9문항을 모두 답해야 해요.',
         confirmLabel: '그만하기',
         cancelLabel: '계속하기',
         tone: 'danger',
@@ -226,6 +310,7 @@ export function renderTest(root: HTMLElement): () => void {
   return () => {
     destroyed = true;
     clearTimer();
+    cancelSpeech();
   };
 }
 

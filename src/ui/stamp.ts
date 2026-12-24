@@ -80,8 +80,7 @@ export function characterStampSvg(code: TypeCode, theme: CardTheme): string {
   const cy = 76;
 
   const decor = time === 'M' ? sunDecor(p) : moonDecor(p);
-  const topRightSparkle =
-    time === 'E' ? '' : sparkle(139, 28, 9, p.paper, p.ink);
+  const topRightSparkle = time === 'E' ? '' : sparkle(139, 28, 9, p.paper, p.ink);
 
   // 헤드폰(혼자형): 머리 뒤로 아치, 귀 옆에 이어컵
   const headphoneBand = solo

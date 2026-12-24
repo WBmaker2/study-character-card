@@ -1,10 +1,11 @@
-import { contentPack, getType, getTypeOrNull } from '../domain/content';
-import type { CardTheme, TypeCode } from '../domain/types';
-import { navigate } from '../app/router';
 import { store } from '../app/store';
-import { escapeHtml, formatDateKo, query } from './dom';
-import { icon, type IconName } from './icons';
+import { contentPack, getType, getTypeOrNull } from '../domain/content';
+import { daysUntilDue, isExperimentDue, pickReminderExperiment } from '../domain/experiments';
+import type { CardTheme, TypeCode } from '../domain/types';
+import { announce, escapeHtml, formatDateKo, query } from './dom';
+import { type IconName, icon } from './icons';
 import { stampBadgeHtml } from './stamp';
+import { toast } from './toast';
 
 interface SampleSpec {
   code: TypeCode;
@@ -19,7 +20,14 @@ const SAMPLE_CARDS: SampleSpec[] = [
   { code: 'EIS', theme: 'forest', position: 'right', tape: 'right' },
 ];
 
-const AXIS_CARDS: { iconName: IconName; title: string; high: string; low: string; text: string; tone: string }[] = [
+const AXIS_CARDS: {
+  iconName: IconName;
+  title: string;
+  high: string;
+  low: string;
+  text: string;
+  tone: string;
+}[] = [
   {
     iconName: 'clock',
     title: '하루 중 언제',
@@ -50,9 +58,9 @@ function sampleCardHtml(sample: SampleSpec): string {
   const type = getType(sample.code);
   const meta = contentPack.axes;
   const axisWords = [
-    `${sample.code[0] === meta.morning.highChar ? meta.morning.highLabel : meta.morning.lowLabel}`,
-    `${sample.code[1] === meta.planner.highChar ? meta.planner.highLabel : meta.planner.lowLabel}`,
-    `${sample.code[2] === meta.together.highChar ? meta.together.highLabel : meta.together.lowLabel}`,
+    sample.code[0] === meta.morning.highChar ? meta.morning.highLabel : meta.morning.lowLabel,
+    sample.code[1] === meta.planner.highChar ? meta.planner.highLabel : meta.planner.lowLabel,
+    sample.code[2] === meta.together.highChar ? meta.together.highLabel : meta.together.lowLabel,
   ];
   return `<div class="mini-card mini-card--${sample.position}" data-theme="${sample.theme}">
     <span class="tape tape--${sample.tape}" aria-hidden="true"></span>
@@ -68,7 +76,6 @@ function sampleCardHtml(sample: SampleSpec): string {
 }
 
 export function openPastResultsDialog(): void {
-  const results = store.get().results;
   const dialog = document.createElement('dialog');
   dialog.className = 'modal past-modal';
   dialog.setAttribute('aria-labelledby', 'past-modal-title');
@@ -85,6 +92,7 @@ export function openPastResultsDialog(): void {
   const title = document.createElement('h2');
   title.className = 'modal-title';
   title.id = 'past-modal-title';
+  title.tabIndex = -1;
   title.textContent = '지난 결과';
   titles.append(kicker, title);
   head.appendChild(titles);
@@ -98,7 +106,11 @@ export function openPastResultsDialog(): void {
   head.appendChild(closeIcon);
   card.appendChild(head);
 
-  if (results.length === 0) {
+  const body = document.createElement('div');
+  body.className = 'past-body';
+  card.appendChild(body);
+
+  const buildEmpty = () => {
     const empty = document.createElement('div');
     empty.className = 'past-empty';
     const emptyIcon = document.createElement('span');
@@ -109,19 +121,30 @@ export function openPastResultsDialog(): void {
     emptyTitle.textContent = '아직 만든 카드가 없어요';
     const emptyText = document.createElement('p');
     emptyText.className = 'past-empty-text';
-    emptyText.textContent = '9문항에 답하면 나만의 공부 캐릭터 카드를 받을 수 있어요. 약 2분이면 충분해요.';
+    emptyText.textContent =
+      '9문항에 답하면 나만의 공부 캐릭터 카드를 받을 수 있어요. 약 2분이면 충분해요.';
     const emptyBtn = document.createElement('a');
     emptyBtn.className = 'btn btn-primary';
     emptyBtn.href = '#/test';
     emptyBtn.textContent = '테스트 시작하기';
     emptyBtn.addEventListener('click', () => dialog.close());
     empty.append(emptyIcon, emptyTitle, emptyText, emptyBtn);
-    card.appendChild(empty);
-  } else {
+    return empty;
+  };
+
+  const renderBody = () => {
+    const results = store.get().results;
+    body.innerHTML = '';
+    if (results.length === 0) {
+      body.appendChild(buildEmpty());
+      return;
+    }
+
     const intro = document.createElement('p');
     intro.className = 'modal-message';
-    intro.textContent = '최근 5개까지 이 기기에 저장돼요. 유형 코드와 날짜만 남고, 고른 답변은 저장하지 않아요.';
-    card.appendChild(intro);
+    intro.textContent =
+      '최근 5개까지 이 기기에 저장돼요. 유형 코드·세 축 점수·날짜만 남고, 고른 답변은 저장하지 않아요.';
+    body.appendChild(intro);
 
     const list = document.createElement('ul');
     list.className = 'past-list';
@@ -132,6 +155,7 @@ export function openPastResultsDialog(): void {
       const isCurrentVersion = result.contentVersion === contentPack.version && type !== null;
       const item = document.createElement('li');
       item.className = 'past-item';
+      item.dataset.testid = `past-item-${result.answeredAt}`;
 
       if (isCurrentVersion && type) {
         const link = document.createElement('a');
@@ -165,10 +189,31 @@ export function openPastResultsDialog(): void {
         unavailable.append(code, info, date);
         item.appendChild(unavailable);
       }
+
+      const deleteBtn = document.createElement('button');
+      deleteBtn.type = 'button';
+      deleteBtn.className = 'past-delete';
+      deleteBtn.dataset.testid = 'past-delete';
+      deleteBtn.setAttribute(
+        'aria-label',
+        `${isCurrentVersion && type ? type.name : result.typeCode} 결과 삭제`,
+      );
+      deleteBtn.title = '삭제';
+      deleteBtn.innerHTML = icon('trash');
+      deleteBtn.addEventListener('click', () => {
+        store.removeResult(result.answeredAt);
+        renderBody();
+        toast('지난 결과를 삭제했어요.', 'success');
+        announce('지난 결과를 삭제했어요.');
+        title.focus({ preventScroll: true });
+      });
+      item.appendChild(deleteBtn);
       list.appendChild(item);
     });
-    card.appendChild(list);
-  }
+    body.appendChild(list);
+  };
+
+  renderBody();
 
   const actions = document.createElement('div');
   actions.className = 'modal-actions modal-actions--end';
@@ -190,8 +235,14 @@ export function openPastResultsDialog(): void {
   closeIcon.focus();
 }
 
-export function renderHome(root: HTMLElement): void {
-  const results = store.get().results;
+export function renderHome(root: HTMLElement): () => void {
+  const data = store.get();
+  const results = data.results;
+  const activeExperiments = data.experiments.filter((entry) => entry.status === 'active');
+  const reminder = pickReminderExperiment(data.experiments);
+  const reminderDue = reminder ? isExperimentDue(reminder) : false;
+  const reminderType = reminder ? getTypeOrNull(reminder.typeCode) : null;
+  const reminderDays = reminder ? Math.max(0, daysUntilDue(reminder)) : 0;
 
   root.innerHTML = `
     <div class="page home-page">
@@ -208,7 +259,7 @@ export function renderHome(root: HTMLElement): void {
           </p>
           <div class="hero-note" role="note">
             <span class="hero-note-icon">${icon('info')}</span>
-            <p><strong>재미로 보는 공부 습관 힌트예요.</strong> 나를 진단하거나 점수를 매기는 검사가 아니에요.</p>
+            <p><strong>재미로 보는 공부 습관 힌트예요.</strong> 나를 진단하거나 점수를 매기는 검사가 아니에요. 오늘 컨디션에 따라 결과가 달라질 수 있어요.</p>
           </div>
           <div class="hero-actions">
             <a class="btn btn-primary btn-lg btn-pulse" href="#/test" data-testid="start-test">
@@ -218,6 +269,10 @@ export function renderHome(root: HTMLElement): void {
               <span>지난 결과 보기</span>
               <span class="count-badge" aria-label="저장된 결과 ${results.length}개">${results.length}</span>
             </button>
+            <a class="btn btn-ghost btn-lg hero-note-btn" href="#/experiments" data-testid="open-experiments" aria-label="실험 노트, 진행 중인 실험 ${activeExperiments.length}개">
+              ${icon('book')}<span>실험 노트</span>
+              <span class="count-badge count-badge--soft" aria-hidden="true">${activeExperiments.length}</span>
+            </a>
           </div>
           <p class="privacy-note">${icon('lock')}<span>이름·학교·연락처는 묻지 않아요. 모든 기록은 이 기기에만 저장돼요.</span></p>
         </div>
@@ -234,6 +289,23 @@ export function renderHome(root: HTMLElement): void {
           </figcaption>
         </figure>
       </section>
+
+      ${
+        reminder
+          ? `<section class="experiment-reminder" aria-labelledby="experiment-reminder-title" data-testid="experiment-reminder">
+              <span class="experiment-reminder-icon" aria-hidden="true">${icon('target')}</span>
+              <div class="experiment-reminder-copy">
+                <p class="experiment-reminder-kicker">이번 주 실험${reminderDue ? ' · 돌아볼 시간' : ''}</p>
+                <h2 class="experiment-reminder-title" id="experiment-reminder-title">${reminderDue ? '저장한 실험을 돌아볼 시간이에요' : '저장한 실험을 이어가고 있어요'}</h2>
+                <p class="experiment-reminder-text">${escapeHtml(reminder.experiment)}</p>
+                <p class="experiment-reminder-meta">${escapeHtml(reminder.typeCode)} ${escapeHtml(reminderType?.name ?? '')} · ${reminderDue ? '지금 돌아볼 수 있어요' : `D-${reminderDays}`}${activeExperiments.length > 1 ? ` · 외 ${activeExperiments.length - 1}개` : ''}</p>
+              </div>
+              <a class="btn btn-secondary experiment-reminder-btn" href="#/experiments" data-testid="reminder-open-experiments">
+                <span>${reminderDue ? '돌아보기' : '실험 노트 열기'}</span>${icon('arrowRight')}
+              </a>
+            </section>`
+          : ''
+      }
 
       <section class="axis-section" aria-labelledby="axis-heading">
         <div class="section-head">
@@ -277,6 +349,17 @@ export function renderHome(root: HTMLElement): void {
   `;
 
   query<HTMLButtonElement>(root, '#open-past-btn').addEventListener('click', openPastResultsDialog);
-}
 
-export { navigate };
+  // 지난 결과 대화상자에서 결과를 지우면 홈의 개수 배지도 바로 맞춘다.
+  const pastBadge = query<HTMLElement>(root, '#open-past-btn .count-badge');
+  const experimentBadge = query<HTMLElement>(root, '[data-testid="open-experiments"] .count-badge');
+  const unsubscribe = store.subscribe((next) => {
+    pastBadge.textContent = String(next.results.length);
+    pastBadge.setAttribute('aria-label', `저장된 결과 ${next.results.length}개`);
+    const activeCount = next.experiments.filter((entry) => entry.status === 'active').length;
+    experimentBadge.textContent = String(activeCount);
+    const experimentLink = experimentBadge.closest<HTMLElement>('[data-testid="open-experiments"]');
+    experimentLink?.setAttribute('aria-label', `실험 노트, 진행 중인 실험 ${activeCount}개`);
+  });
+  return unsubscribe;
+}

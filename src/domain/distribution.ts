@@ -1,11 +1,5 @@
 import { contentPack } from './content';
-import {
-  TYPE_CODES,
-  type Axis,
-  type ClassCounts,
-  type ContentPack,
-  type TypeCode,
-} from './types';
+import { type Axis, type ClassCounts, type ContentPack, TYPE_CODES, type TypeCode } from './types';
 
 export const MIN_PERCENT_TOTAL = 3;
 
@@ -118,11 +112,7 @@ export function remainingCapacity(data: Pick<ClassCounts, 'counts' | 'total'>): 
 }
 
 /** 유형 카운트를 delta만큼 바꾼 새 객체를 돌려준다. 0 아래로는 내려가지 않는다. */
-export function withTypeDelta(
-  counts: TypeCountMap,
-  code: TypeCode,
-  delta: number,
-): TypeCountMap {
+export function withTypeDelta(counts: TypeCountMap, code: TypeCode, delta: number): TypeCountMap {
   const next = { ...counts };
   next[code] = Math.max(0, sanitizeCount(counts[code]) + Math.trunc(delta));
   return next;

@@ -1,12 +1,13 @@
 import rawContent from '../data/content.json';
 import {
   AXES,
-  DIRECTIONS,
-  QUESTION_IDS,
-  TYPE_CODES,
   type Axis,
   type CharacterType,
   type ContentPack,
+  DIRECTIONS,
+  QUESTION_IDS,
+  type Tone,
+  TYPE_CODES,
   type TypeCode,
 } from './types';
 
@@ -99,7 +100,9 @@ export function validateContentPack(pack: unknown): string[] {
   const errors: string[] = [];
   if (!isRecord(pack)) return ['콘텐츠팩은 객체여야 합니다.'];
 
-  if (pack.version !== 1) errors.push('version: 1이어야 합니다.');
+  if (typeof pack.version !== 'number' || !Number.isInteger(pack.version) || pack.version < 1) {
+    errors.push('version: 1 이상의 정수여야 합니다.');
+  }
 
   if (!isNonEmptyString(pack.disclaimer)) {
     errors.push('disclaimer: 면책 문구가 필요합니다.');
@@ -224,7 +227,8 @@ export function validateContentPack(pack: unknown): string[] {
       if (typeof type.code !== 'string' || !/^[A-Z]{3}$/.test(type.code)) {
         errors.push(`${path}.code: 세 글자 대문자 코드여야 합니다.`);
       } else {
-        if (seenCodes.has(type.code)) errors.push(`${path}.code: 코드가 중복되었습니다. (${type.code})`);
+        if (seenCodes.has(type.code))
+          errors.push(`${path}.code: 코드가 중복되었습니다. (${type.code})`);
         seenCodes.add(type.code);
         if (expectedCodes.size > 0 && !expectedCodes.has(type.code)) {
           errors.push(`${path}.code: 축 조합으로 만들 수 없는 코드입니다. (${type.code})`);
@@ -245,25 +249,32 @@ export function validateContentPack(pack: unknown): string[] {
         }
       }
 
-      const checkList = (key: 'strengths' | 'watchOuts' | 'tips', expected: number, min: number, max: number) => {
-        const list = type[key];
+      const checkList = (
+        container: Record<string, unknown>,
+        basePath: string,
+        key: 'strengths' | 'watchOuts' | 'tips',
+        expected: number,
+        min: number,
+        max: number,
+      ) => {
+        const list = container[key];
         if (!Array.isArray(list)) {
-          errors.push(`${path}.${key}: 배열이어야 합니다.`);
+          errors.push(`${basePath}.${key}: 배열이어야 합니다.`);
           return;
         }
         if (list.length !== expected) {
-          errors.push(`${path}.${key}: ${expected}개여야 합니다. (현재 ${list.length}개)`);
+          errors.push(`${basePath}.${key}: ${expected}개여야 합니다. (현재 ${list.length}개)`);
         }
         list.forEach((item, itemIndex) => {
-          checkText(errors, `${path}.${key}[${itemIndex}]`, item, min, max);
+          checkText(errors, `${basePath}.${key}[${itemIndex}]`, item, min, max);
           if (typeof item === 'string' && !/(요|다)[.!]?$/.test(item.trim())) {
-            errors.push(`${path}.${key}[${itemIndex}]: 문장을 맺음말로 끝내 주세요.`);
+            errors.push(`${basePath}.${key}[${itemIndex}]: 문장을 맺음말로 끝내 주세요.`);
           }
         });
       };
-      checkList('strengths', 3, 8, 60);
-      checkList('watchOuts', 2, 8, 65);
-      checkList('tips', 3, 10, 65);
+      checkList(type, path, 'strengths', 3, 8, 60);
+      checkList(type, path, 'watchOuts', 2, 8, 65);
+      checkList(type, path, 'tips', 3, 10, 65);
 
       checkText(errors, `${path}.todayExperiment`, type.todayExperiment, 10, 60);
       checkText(errors, `${path}.togetherTip`, type.togetherTip, 10, 65);
@@ -271,8 +282,26 @@ export function validateContentPack(pack: unknown): string[] {
       if (typeof type.themeColor !== 'string' || !/^[a-z][a-z0-9-]*$/.test(type.themeColor)) {
         errors.push(`${path}.themeColor: CSS 색상 토큰 이름이어야 합니다.`);
       }
-      if (type.code === 'MPS' && !type.themeColor) {
-        errors.push(`${path}.themeColor: 값이 필요합니다.`);
+
+      // 중·고등 말투: 기본 문구와 같은 규칙으로 검사한다.
+      if (!isRecord(type.senior)) {
+        errors.push(`${path}.senior: 중·고등 말투 객체가 필요합니다.`);
+      } else {
+        const seniorPath = `${path}.senior`;
+        const senior = type.senior;
+        checkText(errors, `${seniorPath}.description`, senior.description, 30, 200);
+        if (typeof senior.description === 'string') {
+          const sentences = countSentences(senior.description);
+          if (sentences < 2 || sentences > 3) {
+            errors.push(`${seniorPath}.description: 2~3문장이어야 합니다. (현재 ${sentences}문장)`);
+          }
+          if (EMOTION_OR_JUDGEMENT_PATTERN.test(senior.description)) {
+            errors.push(`${seniorPath}.description: 진단·평가 표현이 들어 있습니다.`);
+          }
+        }
+        checkList(senior, seniorPath, 'tips', 3, 10, 65);
+        checkText(errors, `${seniorPath}.todayExperiment`, senior.todayExperiment, 10, 60);
+        checkText(errors, `${seniorPath}.togetherTip`, senior.togetherTip, 10, 65);
       }
     });
 
@@ -326,6 +355,25 @@ export function getQuestion(id: string) {
 
 export function getTypes(): CharacterType[] {
   return contentPack.types;
+}
+
+/** 말투(기본/중·고등)에 맞는 설명·팁·실험 문구를 돌려준다. 이름·강점·주의점은 공통이다. */
+export type TypeCopy = Omit<CharacterType, 'senior'>;
+
+export function getTypeCopy(type: CharacterType, tone: Tone): TypeCopy {
+  const { senior, ...base } = type;
+  if (tone !== 'senior') return base;
+  return {
+    ...base,
+    description: senior.description,
+    tips: senior.tips,
+    todayExperiment: senior.todayExperiment,
+    togetherTip: senior.togetherTip,
+  };
+}
+
+export function getTypeCopyByCode(code: TypeCode, tone: Tone): TypeCopy {
+  return getTypeCopy(getType(code), tone);
 }
 
 /** 축 코드 조합으로 도달 가능한 8개 유형 코드 (MPS, MPT, ...) */
