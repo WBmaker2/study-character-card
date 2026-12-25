@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { emptyTypeCounts, sanitizeCount, totalParticipants } from './distribution';
 import { type ClassSnapshot, TYPE_CODES } from './types';
 
@@ -27,7 +28,10 @@ export function sanitizeSnapshotLabel(raw: unknown): string {
 /** 이름을 비워 두면 날짜로 기본 이름을 만든다. 예: "12. 24. 분포" */
 export function defaultSnapshotLabel(timestamp: number): string {
   const date = new Date(timestamp);
-  return `${date.getMonth() + 1}. ${date.getDate()}. 분포`;
+  return t(
+    `${date.getMonth() + 1}. ${date.getDate()}. 분포`,
+    `Distribution ${date.getMonth() + 1}.${date.getDate()}`,
+  );
 }
 
 export interface CreateSnapshotInput {

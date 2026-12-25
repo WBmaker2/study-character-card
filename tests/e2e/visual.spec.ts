@@ -71,3 +71,77 @@ test.describe('시각 회귀 — 카드 테마 3종 · 홈 320px · 예시 분�
     });
   });
 });
+
+test.describe('시각 회귀 v1.3 — 신규 화면·영어 홈', () => {
+  test.skip(process.env.VISUAL !== '1', 'VISUAL=1일 때만 실행 (기준 이미지는 로컬에서 생성)');
+  test.use({ deviceScaleFactor: 1 });
+
+  test('시험 기간 루틴 카드', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 960 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/#/exam-routine?type=MIT');
+    await expect(page.getByTestId('exam-card')).toBeVisible();
+    await expect(page.getByTestId('exam-card')).toHaveScreenshot('exam-routine-1280.png', {
+      animations: 'disabled',
+      maxDiffPixelRatio: 0.02,
+    });
+  });
+
+  test('수업 타이머 대화상자', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 960 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.clock.install();
+    await page.goto('/#/class');
+    await page.getByTestId('open-guide').click();
+    await page.locator('.guide-modal').getByTestId('timer-flow-short').click();
+    const timer = page.locator('dialog.timer-modal[open]');
+    await expect(timer).toBeVisible();
+    await expect(timer.locator('.timer-card')).toHaveScreenshot('lesson-timer.png', {
+      animations: 'disabled',
+      maxDiffPixelRatio: 0.02,
+    });
+  });
+
+  test('QR 전달 대화상자', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 960 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await reachResult(page);
+    await page.getByTestId('nickname-input').fill('민지');
+    await page.getByTestId('share-qr').click();
+    const dialog = page.locator('dialog.share-qr-modal[open]');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByTestId('share-qr-box').locator('svg')).toBeVisible();
+    await expect(dialog.locator('.share-qr-card')).toHaveScreenshot('share-qr-dialog.png', {
+      animations: 'disabled',
+      maxDiffPixelRatio: 0.02,
+    });
+  });
+
+  test('업데이트 내역 팝업', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 1400 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/#/home');
+    await page.getByTestId('open-updates').click();
+    const dialog = page.locator('dialog.updates-modal[open]');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('.updates-card')).toHaveScreenshot('updates-dialog.png', {
+      animations: 'disabled',
+      maxDiffPixelRatio: 0.02,
+    });
+  });
+
+  test('영어 홈 화면 320px', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 900 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.addInitScript(() => {
+      localStorage.setItem('study-character:v1:settings', JSON.stringify({ locale: 'en' }));
+    });
+    await page.goto('/#/home');
+    await expect(page.getByTestId('start-test')).toContainText('Start the test');
+    await expect(page).toHaveScreenshot('home-320-en.png', {
+      fullPage: true,
+      animations: 'disabled',
+      maxDiffPixelRatio: 0.02,
+    });
+  });
+});

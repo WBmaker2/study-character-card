@@ -499,7 +499,7 @@ test.describe('접근성 · 설정', () => {
     const settings = page.locator('dialog.settings-modal[open]');
     await expect(settings).toBeVisible();
     await expect(settings).toContainText('교사용 안내');
-    await expect(settings).toContainText('v1.2.1');
+    await expect(settings).toContainText('v1.3.0');
     await expect(settings).toContainText('앱 설치 · 오프라인');
 
     // 글자 크기 크게: html 글자 크기가 20px(16px × 1.25)가 된다.
@@ -872,22 +872,21 @@ test.describe('v1.1.0 — 말투·실험 노트·비교·교사 자료·접근�
     await page.goto('/#/test');
     const speak = page.getByTestId('speak-question');
     await expect(speak).toBeVisible();
-    await expect(speak).toHaveAttribute('aria-pressed', 'false');
-
-    await speak.click();
+    // 첫 문항은 자동으로 한 번 읽어준다.
     await expect(speak).toContainText('읽기 중지');
     await expect(speak).toHaveAttribute('aria-pressed', 'true');
-    const afterStart = await page.evaluate(
+    const autoStart = await page.evaluate(
       () =>
         (window as unknown as { __speechEvents: { type: string; text?: string; lang?: string }[] })
           .__speechEvents,
     );
-    expect(afterStart.at(-1)).toEqual({
+    expect(autoStart.at(-1)).toEqual({
       type: 'speak',
       text: '나는 아침에 일어나면 공부가 더 잘된다.',
       lang: 'ko-KR',
     });
 
+    // 읽는 중에 다시 누르면 멈춘다.
     await speak.click();
     await expect(speak).toContainText('문항 읽어주기');
     await expect(speak).toHaveAttribute('aria-pressed', 'false');
@@ -897,17 +896,23 @@ test.describe('v1.1.0 — 말투·실험 노트·비교·교사 자료·접근�
     );
     expect(afterStop).toBe('cancel');
 
+    // 다시 누르면 같은 문항을 다시 읽고, 다음 문항으로 가면 새 문항을 자동으로 읽는다.
     await speak.click();
     await expect(speak).toContainText('읽기 중지');
     await page.getByTestId('option-0').click();
     await expect(page.getByTestId('progress-count')).toContainText('2 / 9');
-    await expect(speak).toContainText('문항 읽어주기');
-    await expect(speak).toHaveAttribute('aria-pressed', 'false');
+    await expect(speak).toContainText('읽기 중지');
+    await expect(speak).toHaveAttribute('aria-pressed', 'true');
     const afterNext = await page.evaluate(
       () =>
-        (window as unknown as { __speechEvents: { type: string }[] }).__speechEvents.at(-1)?.type,
+        (window as unknown as { __speechEvents: { type: string; text?: string; lang?: string }[] })
+          .__speechEvents,
     );
-    expect(afterNext).toBe('cancel');
+    expect(afterNext.at(-1)).toEqual({
+      type: 'speak',
+      text: '나는 밤늦게까지 공부하는 게 더 편하다.',
+      lang: 'ko-KR',
+    });
   });
 
   test('결과 카드와 학급 인쇄 자료 4종은 각각 A4 한 장으로 인쇄된다', async ({ page }) => {

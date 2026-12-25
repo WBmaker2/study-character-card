@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import type { ExperimentEntry } from './types';
 
 /** 캘린더에 넣는 돌아보기 일정 길이(분) */
@@ -61,9 +62,12 @@ export function buildExperimentIcs(
   const start = entry.dueAt;
   const end = start + REVIEW_EVENT_MINUTES * 60 * 1000;
   const description = [
-    `실험: ${entry.experiment}`,
-    `유형: ${typeName} (${entry.typeCode})`,
-    '3일 전에 고른 작은 실험을 돌아볼 시간이에요. 점수나 평가는 없어요.',
+    t(`실험: ${entry.experiment}`, `Experiment: ${entry.experiment}`),
+    t(`유형: ${typeName} (${entry.typeCode})`, `Type: ${typeName} (${entry.typeCode})`),
+    t(
+      '3일 전에 고른 작은 실험을 돌아볼 시간이에요. 점수나 평가는 없어요.',
+      'Time to look back on the small experiment you chose 3 days ago. There are no scores or grades.',
+    ),
   ].join('\n');
 
   const lines = [
@@ -77,11 +81,11 @@ export function buildExperimentIcs(
     `DTSTAMP:${formatIcsUtc(now)}`,
     `DTSTART:${formatIcsUtc(start)}`,
     `DTEND:${formatIcsUtc(end)}`,
-    'SUMMARY:공부 캐릭터 카드 실험 돌아보기',
+    `SUMMARY:${t('공부 캐릭터 카드 실험 돌아보기', 'Study Character Card experiment review')}`,
     `DESCRIPTION:${escapeIcsText(description)}`,
     'BEGIN:VALARM',
     'ACTION:DISPLAY',
-    'DESCRIPTION:실험 돌아보기',
+    `DESCRIPTION:${t('실험 돌아보기', 'Experiment review')}`,
     'TRIGGER:PT0S',
     'END:VALARM',
     'END:VEVENT',

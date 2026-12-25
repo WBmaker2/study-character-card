@@ -4,7 +4,12 @@ import {
   createClassExperiment,
   validateClassExperimentText,
 } from '../domain/class-experiment';
-import { type ApplyContentResult, applyContentPack, resetContentPack } from '../domain/content';
+import {
+  type ApplyContentResult,
+  applyContentPack,
+  resetContentPack,
+  validateContentPack,
+} from '../domain/content';
 import { remainingCapacity, totalParticipants, withClassDelta } from '../domain/distribution';
 import {
   createExperimentEntry,
@@ -25,6 +30,7 @@ import {
   type TestResult,
   type TypeCode,
 } from '../domain/types';
+import { getLocale, t } from '../i18n';
 import { randomToken } from '../realtime/room';
 import {
   type ActiveSession,
@@ -168,7 +174,8 @@ export class AppStore {
     const checked = validateReflection(rawReflection);
     if (!checked.ok) return { ok: false, message: checked.message };
     const entry = this.data.experiments.find((item) => item.id === id);
-    if (!entry) return { ok: false, message: '실험을 찾을 수 없어요.' };
+    if (!entry)
+      return { ok: false, message: t('실험을 찾을 수 없어요.', 'Could not find the experiment.') };
     const updated: ExperimentEntry = {
       ...entry,
       status: 'done',
@@ -186,7 +193,8 @@ export class AppStore {
     const checked = validateReflection(rawReflection);
     if (!checked.ok) return { ok: false, message: checked.message };
     const entry = this.data.experiments.find((item) => item.id === id);
-    if (!entry) return { ok: false, message: '실험을 찾을 수 없어요.' };
+    if (!entry)
+      return { ok: false, message: t('실험을 찾을 수 없어요.', 'Could not find the experiment.') };
     const now = this.now();
     const updated: ExperimentEntry = {
       ...entry,
@@ -355,7 +363,10 @@ export class AppStore {
     if (totalParticipants(data.counts) === 0) {
       return {
         ok: false,
-        message: '먼저 분포를 모아 주세요. 참여 인원이 0명이면 저장할 수 없어요.',
+        message: t(
+          '먼저 분포를 모아 주세요. 참여 인원이 0명이면 저장할 수 없어요.',
+          'Collect the distribution first. You cannot save when there are 0 participants.',
+        ),
       };
     }
     const now = this.now();
@@ -372,7 +383,11 @@ export class AppStore {
       now,
       id,
     });
-    if (!snapshot) return { ok: false, message: '스냅샷을 만들지 못했어요.' };
+    if (!snapshot)
+      return {
+        ok: false,
+        message: t('스냅샷을 만들지 못했어요.', 'Could not create the snapshot.'),
+      };
     const snapshots = this.local.saveClassSnapshots([snapshot, ...this.data.snapshots]);
     this.data = { ...this.data, snapshots };
     this.emit();
@@ -415,9 +430,17 @@ export class AppStore {
       return { ok: true, entry: existing, created: false };
     }
     const entry = createClassExperiment(checked.value, this.now());
-    if (!entry) return { ok: false, message: '환경 실험을 저장하지 못했어요.' };
+    if (!entry)
+      return {
+        ok: false,
+        message: t('환경 실험을 저장하지 못했어요.', 'Could not save the class experiment.'),
+      };
     const saved = this.local.saveClassExperiment(entry);
-    if (!saved) return { ok: false, message: '환경 실험을 저장하지 못했어요.' };
+    if (!saved)
+      return {
+        ok: false,
+        message: t('환경 실험을 저장하지 못했어요.', 'Could not save the class experiment.'),
+      };
     this.data = { ...this.data, classExperiment: saved };
     this.emit();
     return { ok: true, entry: saved, created: true };
@@ -427,9 +450,22 @@ export class AppStore {
     const checked = validateReflection(rawReflection);
     if (!checked.ok) return { ok: false, message: checked.message };
     const entry = this.data.classExperiment;
-    if (!entry) return { ok: false, message: '먼저 이번 주 환경 실험을 정해 주세요.' };
+    if (!entry)
+      return {
+        ok: false,
+        message: t(
+          '먼저 이번 주 환경 실험을 정해 주세요.',
+          "Please set this week's class experiment first.",
+        ),
+      };
     if (entry.status === 'done') {
-      return { ok: false, message: '이미 해낸 실험으로 기록되어 있어요.' };
+      return {
+        ok: false,
+        message: t(
+          '이미 해낸 실험으로 기록되어 있어요.',
+          'This experiment is already recorded as done.',
+        ),
+      };
     }
     const updated: ClassExperiment = {
       ...entry,
@@ -438,7 +474,11 @@ export class AppStore {
       completedAt: this.now(),
     };
     const saved = this.local.saveClassExperiment(updated);
-    if (!saved) return { ok: false, message: '환경 실험을 저장하지 못했어요.' };
+    if (!saved)
+      return {
+        ok: false,
+        message: t('환경 실험을 저장하지 못했어요.', 'Could not save the class experiment.'),
+      };
     this.data = { ...this.data, classExperiment: saved };
     this.emit();
     return { ok: true, entry: saved };
@@ -448,9 +488,22 @@ export class AppStore {
     const checked = validateReflection(rawReflection);
     if (!checked.ok) return { ok: false, message: checked.message };
     const entry = this.data.classExperiment;
-    if (!entry) return { ok: false, message: '먼저 이번 주 환경 실험을 정해 주세요.' };
+    if (!entry)
+      return {
+        ok: false,
+        message: t(
+          '먼저 이번 주 환경 실험을 정해 주세요.',
+          "Please set this week's class experiment first.",
+        ),
+      };
     if (entry.status === 'done') {
-      return { ok: false, message: '이미 해낸 실험은 다시 예약할 수 없어요.' };
+      return {
+        ok: false,
+        message: t(
+          '이미 해낸 실험은 다시 예약할 수 없어요.',
+          'An experiment already done cannot be rescheduled.',
+        ),
+      };
     }
     const updated: ClassExperiment = {
       ...entry,
@@ -458,7 +511,11 @@ export class AppStore {
       reflection: checked.value,
     };
     const saved = this.local.saveClassExperiment(updated);
-    if (!saved) return { ok: false, message: '환경 실험을 저장하지 못했어요.' };
+    if (!saved)
+      return {
+        ok: false,
+        message: t('환경 실험을 저장하지 못했어요.', 'Could not save the class experiment.'),
+      };
     this.data = { ...this.data, classExperiment: saved };
     this.emit();
     return { ok: true, entry: saved };
@@ -502,17 +559,22 @@ export class AppStore {
       resetContentPack();
       return false;
     }
-    const outcome = applyContentPack(raw);
-    if (!outcome.ok) {
-      this.local.removeCustomContent();
+    const locale = getLocale();
+    const outcome = applyContentPack(raw, locale);
+    if (outcome.ok) return true;
+    // 다른 언어 기준으로 유효한 맞춤 콘텐츠면 지우지 않고 보관한다. (그 언어로 돌아오면 다시 적용)
+    const other = locale === 'ko' ? 'en' : 'ko';
+    if (validateContentPack(raw, other).length === 0) {
       resetContentPack();
       return false;
     }
-    return true;
+    this.local.removeCustomContent();
+    resetContentPack();
+    return false;
   }
 
   applyCustomContent(pack: unknown): ApplyContentResult {
-    const outcome = applyContentPack(pack);
+    const outcome = applyContentPack(pack, getLocale());
     if (!outcome.ok) return outcome;
     this.local.saveCustomContent(pack);
     this.emit();

@@ -1,11 +1,18 @@
 import { contentPack, getType, getTypeCopy } from '../domain/content';
 import { readAllAxes } from '../domain/scoring';
 import type { AxisScores, CardTheme, TestResult, Tone, TypeCode } from '../domain/types';
+import { t } from '../i18n';
 import { announce, escapeHtml, formatDateDot } from './dom';
 import { characterStampSvg } from './stamp';
 
 export const CARD_FIXED_WIDTH = 360;
 export const CARD_DISCLAIMER_SHORT = '재미로 보는 공부 습관 힌트 · 진단 아님';
+export function cardDisclaimerShort(): string {
+  return t(
+    '재미로 보는 공부 습관 힌트 · 진단 아님',
+    'A playful study-habit hint · not a diagnosis',
+  );
+}
 
 export interface CardDisplayOptions {
   theme: CardTheme;
@@ -44,7 +51,7 @@ export function renderCardFace(
         <p class="axis-score" data-testid="axis-score-${axis.axis}">
           <span class="axis-score-main">${escapeHtml(axis.text)}</span>
           <span class="axis-score-raw">${escapeHtml(axis.rawText)}</span>
-          <span class="sr-only">. ${escapeHtml(axis.leaningLabel)} 쪽에 더 가까워요. ${high} ${axis.score}점, ${low} ${9 - axis.score}점이에요.</span>
+          <span class="sr-only">${escapeHtml(t(`. ${axis.leaningLabel} 쪽에 더 가까워요. ${high} ${axis.score}점, ${low} ${9 - axis.score}점이에요.`, `. Closer to the ${axis.leaningLabel} side. ${high} ${axis.score} points, ${low} ${9 - axis.score} points.`))}</span>
         </p>
       </li>`;
     })
@@ -68,46 +75,46 @@ export function renderCardFace(
         </div>
         <span class="stamp-badge card-stamp" data-card-stamp>${characterStampSvg(result.typeCode, options.theme)}</span>
       </div>
-      <p class="card-nickname-line" data-card-nickname-line hidden><span class="card-nickname" data-card-nickname></span>님의 카드</p>
+      <p class="card-nickname-line" data-card-nickname-line hidden><span class="card-nickname" data-card-nickname></span><span data-card-nickname-suffix>${escapeHtml(t('님의 카드', "'s card"))}</span></p>
     </header>
 
-    <section class="card-axes" aria-label="세 가지 공부 성향 축">
-      <h3 class="card-label">공부 성향 지도</h3>
+    <section class="card-axes" aria-label="${escapeHtml(t('세 가지 공부 성향 축', 'Three study tendency axes'))}">
+      <h3 class="card-label">${escapeHtml(t('공부 성향 지도', 'Study tendency map'))}</h3>
       <ul class="axis-list">${axisRows}</ul>
-      <p class="card-axis-note">막대는 왼쪽(아침·계획·함께)에서 센 0~9점 위치예요. 점수는 더 가까운 쪽을 기준으로 9점 만점에 얼마나 가까운지 보여 줘요.</p>
+      <p class="card-axis-note">${escapeHtml(t('막대는 왼쪽(아침·계획·함께)에서 센 0~9점 위치예요. 점수는 더 가까운 쪽을 기준으로 9점 만점에 얼마나 가까운지 보여 줘요.', 'The bar shows a 0–9 position counted from the left (Morning, Plan, Together). Scores show how close you are to the nearer side out of 9.'))}</p>
     </section>
 
     <p class="card-desc">${escapeHtml(copy.description)}</p>
 
     <section class="card-section card-section--strength">
-      <h3 class="card-label"><span class="label-dot label-dot--strength" aria-hidden="true"></span>강점</h3>
+      <h3 class="card-label"><span class="label-dot label-dot--strength" aria-hidden="true"></span>${escapeHtml(t('강점', 'Strengths'))}</h3>
       <ul class="card-list card-list--strength">${strengths}</ul>
     </section>
 
     <section class="card-section card-section--watch">
-      <h3 class="card-label"><span class="label-dot label-dot--watch" aria-hidden="true"></span>주의할 점</h3>
+      <h3 class="card-label"><span class="label-dot label-dot--watch" aria-hidden="true"></span>${escapeHtml(t('주의할 점', 'Watch outs'))}</h3>
       <ul class="card-list card-list--watch">${watchOuts}</ul>
     </section>
 
     <section class="card-section card-section--tips">
-      <h3 class="card-label"><span class="label-dot label-dot--tips" aria-hidden="true"></span>공부 팁</h3>
+      <h3 class="card-label"><span class="label-dot label-dot--tips" aria-hidden="true"></span>${escapeHtml(t('공부 팁', 'Study tips'))}</h3>
       <ol class="card-list card-list--tips">${tips}</ol>
     </section>
 
     <section class="card-callout card-callout--experiment">
-      <h3 class="card-callout-label">오늘 해볼 실험</h3>
+      <h3 class="card-callout-label">${escapeHtml(t('오늘 해볼 실험', "Today's experiment"))}</h3>
       <p>${escapeHtml(copy.todayExperiment)}</p>
     </section>
 
     <section class="card-callout card-callout--together">
-      <h3 class="card-callout-label">함께 공부할 때</h3>
+      <h3 class="card-callout-label">${escapeHtml(t('함께 공부할 때', 'Studying together'))}</h3>
       <p>${escapeHtml(copy.togetherTip)}</p>
     </section>
 
     <footer class="card-foot">
       <span class="card-foot-mark" aria-hidden="true"></span>
-      <p class="card-disclaimer">${CARD_DISCLAIMER_SHORT}</p>
-      <p class="card-foot-brand">공부 캐릭터 카드</p>
+      <p class="card-disclaimer">${escapeHtml(cardDisclaimerShort())}</p>
+      <p class="card-foot-brand">${escapeHtml(t('공부 캐릭터 카드', 'Study Character Card'))}</p>
     </footer>
   </article>`;
 }
@@ -116,7 +123,9 @@ export function renderCardFace(
 export function applyCardNickname(card: HTMLElement, nickname: string): void {
   const line = card.querySelector<HTMLElement>('[data-card-nickname-line]');
   const nameEl = card.querySelector<HTMLElement>('[data-card-nickname]');
+  const suffixEl = card.querySelector<HTMLElement>('[data-card-nickname-suffix]');
   if (!line || !nameEl) return;
+  if (suffixEl) suffixEl.textContent = t('님의 카드', "'s card");
   if (nickname) {
     nameEl.textContent = nickname;
     line.hidden = false;
@@ -193,14 +202,17 @@ export function buildTextSummary(
   const type = getType(result.typeCode);
   const copy = getTypeCopy(type, options.tone ?? 'basic');
   const axes = readAllAxes(result.scores, contentPack);
-  const who = options.nickname ? `${options.nickname}님의 ` : '';
+  const who = options.nickname ? t(`${options.nickname}님의 `, `${options.nickname}'s `) : '';
   const axisLine = axes.map((axis) => `${axis.text} (${axis.rawText})`).join(' · ');
   return [
-    `[공부 캐릭터 카드] ${who}${type.name} (${type.code})`,
+    t(
+      `[공부 캐릭터 카드] ${who}${type.name} (${type.code})`,
+      `[Study Character Card] ${who}${type.name} (${type.code})`,
+    ),
     `"${type.alias}"`,
-    `세 축 점수: ${axisLine}`,
-    `오늘 해볼 실험: ${copy.todayExperiment}`,
-    `공부 팁: ${copy.tips[0]}`,
+    t(`세 축 점수: ${axisLine}`, `Three-axis scores: ${axisLine}`),
+    t(`오늘 해볼 실험: ${copy.todayExperiment}`, `Today's experiment: ${copy.todayExperiment}`),
+    t(`공부 팁: ${copy.tips[0]}`, `Study tip: ${copy.tips[0]}`),
     contentPack.disclaimer,
   ].join('\n');
 }
@@ -209,7 +221,10 @@ export function buildTextSummary(
 export function announceResult(result: Pick<TestResult, 'typeCode'>, nickname = ''): void {
   const type = getType(result.typeCode);
   announce(
-    `결과 카드가 완성됐어요. ${nickname ? `${nickname}님의 ` : ''}공부 캐릭터는 ${type.name}, ${type.code}예요.`,
+    t(
+      `결과 카드가 완성됐어요. ${nickname ? `${nickname}님의 ` : ''}공부 캐릭터는 ${type.name}, ${type.code}예요.`,
+      `Your result card is ready. ${nickname ? `${nickname}'s ` : ''}study character is ${type.name}, ${type.code}.`,
+    ),
   );
 }
 

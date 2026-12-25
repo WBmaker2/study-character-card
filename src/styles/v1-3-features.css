@@ -1,0 +1,269 @@
+/* ==========================================================================
+   v1.3.0 — 업데이트 내역 팝업 · 문항 자동 읽어주기 · 설문 이름 입력 · 영어 보조
+   ========================================================================== */
+
+/* 홈: 업데이트 내역 버튼 */
+.home-updates {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  margin: 28px 0 0;
+  padding: 18px 20px;
+  background: var(--sheet);
+  border: 1.5px solid var(--ink);
+  border-radius: 18px;
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+.home-updates-copy {
+  min-width: 0;
+}
+
+.home-updates-title {
+  margin: 0 0 4px;
+  font-family: var(--font-display);
+  font-size: clamp(1.25rem, 2.4vw, 1.6rem);
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: -0.03em;
+  word-break: keep-all;
+}
+
+.home-updates-text {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.home-updates .btn {
+  flex: none;
+}
+
+/* 업데이트 내역 오버레이 팝업 */
+.updates-modal .modal-card.updates-card {
+  width: min(620px, calc(100vw - 32px));
+}
+
+.updates-timeline {
+  list-style: none;
+  margin: 0 0 4px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.update-day {
+  min-width: 0;
+}
+
+.update-day-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.update-day-dot {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  background: var(--yellow);
+}
+
+.update-date {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.0625rem;
+  font-weight: 800;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+}
+
+.update-releases {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-left: 5px;
+  padding-left: 14px;
+  border-left: 2px dashed var(--line-soft);
+}
+
+.update-release {
+  padding: 12px 14px;
+  background: #fff;
+  border: 1.5px solid var(--ink);
+  border-radius: 14px;
+}
+
+.update-release.is-latest {
+  background: var(--yellow-soft);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.update-release-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.update-version {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1.5px solid var(--ink);
+  border-radius: 7px;
+  background: var(--cobalt);
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.update-latest-badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  background: var(--yellow);
+  color: var(--ink);
+  font-size: 0.6875rem;
+  font-weight: 800;
+  line-height: 1.5;
+}
+
+.update-release-title {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 800;
+  line-height: 1.45;
+  word-break: keep-all;
+}
+
+.update-items {
+  margin: 0;
+  padding-left: 1.15em;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+
+.update-items li {
+  padding-left: 2px;
+}
+
+/* 설문 화면: 이름·별명 입력과 자동 읽어주기 끄기 */
+.test-start-bar,
+.question-read-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 12px;
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  background: var(--sheet);
+  border: 1.5px solid var(--ink);
+  border-radius: 14px;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.test-start-bar {
+  align-items: flex-end;
+}
+
+.test-name-field {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.test-name-field .field-label {
+  display: block;
+  margin: 0 0 4px;
+}
+
+.test-name-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.test-name-row .text-input {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.test-name-help {
+  margin: 6px 0 0;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  line-height: 1.55;
+}
+
+.question-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+
+.question-tools:empty {
+  display: none;
+}
+
+.question-tools .btn {
+  min-height: 44px;
+  gap: 6px;
+}
+
+.question-tools .btn:disabled {
+  opacity: 0.5;
+}
+
+@media (max-width: 640px) {
+  .home-updates {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .home-updates .btn {
+    width: 100%;
+  }
+}
+
+@media (max-width: 420px) {
+  .test-start-bar,
+  .question-read-tools {
+    padding: 10px 12px;
+  }
+
+  .question-tools {
+    justify-content: stretch;
+  }
+
+  .question-tools .btn {
+    flex: 1 1 140px;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .home-updates,
+  .update-release,
+  .test-start-bar,
+  .question-read-tools {
+    border-width: 2.5px;
+  }
+}

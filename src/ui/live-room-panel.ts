@@ -1,4 +1,5 @@
 import { store } from '../app/store';
+import { t } from '../i18n';
 import {
   buildJoinUrl,
   createLiveRoomClient,
@@ -24,7 +25,7 @@ export function mountLiveRoomPanel(root: HTMLElement): () => void {
   const availability = getLiveRoomAvailability();
 
   if (!availability.available) {
-    body.innerHTML = `<p class="panel-help" data-testid="live-unavailable">${icon('info')}<span>여러 기기 실시간 분포는 서버 연결이 설정된 빌드에서만 켜져요. 지금은 한 기기 집계로 동작해요.</span></p>`;
+    body.innerHTML = `<p class="panel-help" data-testid="live-unavailable">${icon('info')}<span>${t('여러 기기 실시간 분포는 서버 연결이 설정된 빌드에서만 켜져요. 지금은 한 기기 집계로 동작해요.', 'Live multi-device distribution is only available in builds with a server connection configured. Right now it works as a single-device tally.')}</span></p>`;
     return () => {};
   }
 
@@ -58,7 +59,7 @@ export function mountLiveRoomPanel(root: HTMLElement): () => void {
     if (!qrBox) return;
     qrToken += 1;
     const token = qrToken;
-    qrBox.textContent = 'QR 만드는 중…';
+    qrBox.textContent = t('QR 만드는 중…', 'Creating QR code…');
     renderQrSvg(link, 200)
       .then((svg) => {
         if (token !== qrToken || !qrBox.isConnected) return;
@@ -67,7 +68,10 @@ export function mountLiveRoomPanel(root: HTMLElement): () => void {
       .catch((error) => {
         if (token !== qrToken) return;
         console.error('참여 QR 만들기 실패', error);
-        qrBox.textContent = 'QR를 만들지 못했어요. 참여 링크를 복사해 주세요.';
+        qrBox.textContent = t(
+          'QR를 만들지 못했어요. 참여 링크를 복사해 주세요.',
+          'Could not create the QR code. Please copy the join link instead.',
+        );
       });
   };
 
@@ -83,7 +87,10 @@ export function mountLiveRoomPanel(root: HTMLElement): () => void {
     if (outcome.ok) {
       lastError = '';
       const total = Object.values(outcome.tally.counts).reduce((sum, value) => sum + value, 0);
-      lastStatus = `참여 ${total}명 · 4초마다 새로고침해요.`;
+      lastStatus = t(
+        `참여 ${total}명 · 4초마다 새로고침해요.`,
+        `${total} ${total === 1 ? 'participant' : 'participants'} · refreshes every 4 seconds.`,
+      );
       store.applyLiveCounts(outcome.tally.counts);
       updateStatusEl();
       return;
@@ -96,14 +103,23 @@ export function mountLiveRoomPanel(root: HTMLElement): () => void {
       stopPolling();
       lastError =
         outcome.reason === 'forbidden'
-          ? '교사 확인에 실패해 방 연결을 멈췄어요. 한 기기 집계로 계속할 수 있어요.'
-          : '방이 닫혔거나 24시간이 지나 만료됐어요. 한 기기 집계로 계속할 수 있어요.';
+          ? t(
+              '교사 확인에 실패해 방 연결을 멈췄어요. 한 기기 집계로 계속할 수 있어요.',
+              'Teacher verification failed, so the room connection stopped. You can keep going with a single-device tally.',
+            )
+          : t(
+              '방이 닫혔거나 24시간이 지나 만료됐어요. 한 기기 집계로 계속할 수 있어요.',
+              'The room was closed or expired after 24 hours. You can keep going with a single-device tally.',
+            );
       lastStatus = '';
       store.saveLiveRoom(null);
       render();
       return;
     }
-    lastError = '연결이 끊겨 마지막 분포를 그대로 보여 줘요. 한 기기 집계로 계속할 수 있어요.';
+    lastError = t(
+      '연결이 끊겨 마지막 분포를 그대로 보여 줘요. 한 기기 집계로 계속할 수 있어요.',
+      'The connection dropped, so the last distribution is still shown. You can keep going with a single-device tally.',
+    );
     updateStatusEl();
   };
 
@@ -118,31 +134,31 @@ export function mountLiveRoomPanel(root: HTMLElement): () => void {
   const render = () => {
     const room = store.get().liveRoom;
     if (!room) {
-      body.innerHTML = `<p class="panel-help">${icon('info')}<span>방을 열면 학생이 링크·QR로 접속해 각자 기기에서 유형 하나만 익명으로 보내요. 서버 설정이 된 빌드에서만 동작해요.</span></p>
-        <button class="btn btn-secondary btn-block" type="button" data-live-action="open" data-testid="open-live-room" ${opening ? 'disabled' : ''}>${icon('users')}<span>${opening ? '방 여는 중…' : '실시간 방 열기'}</span></button>
-        <p class="panel-help" data-testid="live-unavailable-note">방을 열지 않아도 한 기기 집계로 수업을 그대로 진행할 수 있어요.</p>
+      body.innerHTML = `<p class="panel-help">${icon('info')}<span>${t('방을 열면 학생이 링크·QR로 접속해 각자 기기에서 유형 하나만 익명으로 보내요. 서버 설정이 된 빌드에서만 동작해요.', 'When you open a room, students join by link or QR and each anonymously sends just one type from their own device. This only works in builds with server settings configured.')}</span></p>
+        <button class="btn btn-secondary btn-block" type="button" data-live-action="open" data-testid="open-live-room" ${opening ? 'disabled' : ''}>${icon('users')}<span>${opening ? t('방 여는 중…', 'Opening room…') : t('실시간 방 열기', 'Open live room')}</span></button>
+        <p class="panel-help" data-testid="live-unavailable-note">${t('방을 열지 않아도 한 기기 집계로 수업을 그대로 진행할 수 있어요.', 'You can still run the lesson with a single-device tally without opening a room.')}</p>
         ${lastError ? `<p class="class-add-status is-error" role="status">${escapeHtml(lastError)}</p>` : ''}`;
       return;
     }
     const link = joinLink(room.code);
     body.innerHTML = `
-      <p class="live-room-label">참여 코드</p>
+      <p class="live-room-label">${t('참여 코드', 'Join code')}</p>
       <p class="live-room-code" data-testid="live-room-code">${escapeHtml(room.code)}</p>
       <div class="live-room-qr-layout">
-        <div class="live-room-qr" data-live-qr role="img" aria-label="참여 링크 QR 코드"></div>
+        <div class="live-room-qr" data-live-qr role="img" aria-label="${t('참여 링크 QR 코드', 'Join link QR code')}"></div>
         <div class="live-room-link-box">
-          <label class="field-label" for="live-join-link">참여 링크</label>
+          <label class="field-label" for="live-join-link">${t('참여 링크', 'Join link')}</label>
           <input class="text-input" id="live-join-link" data-testid="live-join-link" type="text" readonly value="${escapeHtml(link)}" />
-          <button class="btn btn-secondary btn-sm btn-block" type="button" data-live-action="copy" data-testid="copy-live-link">${icon('copy')}<span>참여 링크 복사</span></button>
-          <p class="panel-help">학생에게 링크나 QR을 보여 주세요. 방은 만든 뒤 24시간이 지나면 자동으로 닫혀요.</p>
+          <button class="btn btn-secondary btn-sm btn-block" type="button" data-live-action="copy" data-testid="copy-live-link">${icon('copy')}<span>${t('참여 링크 복사', 'Copy join link')}</span></button>
+          <p class="panel-help">${t('학생에게 링크나 QR을 보여 주세요. 방은 만든 뒤 24시간이 지나면 자동으로 닫혀요.', 'Show students the link or QR code. The room closes automatically 24 hours after it is created.')}</p>
         </div>
       </div>
-      <p class="live-status" data-live-status role="status">${escapeHtml(lastError || lastStatus || '집계를 불러오는 중…')}</p>
+      <p class="live-status" data-live-status role="status">${escapeHtml(lastError || lastStatus || t('집계를 불러오는 중…', 'Loading tally…'))}</p>
       <div class="live-room-actions">
-        <button class="btn btn-secondary btn-sm" type="button" data-live-action="refresh" data-testid="refresh-live-room">${icon('refresh')}<span>지금 새로고침</span></button>
-        <button class="btn btn-danger-ghost btn-sm" type="button" data-live-action="close" data-testid="close-live-room">${icon('x')}<span>방 닫기</span></button>
+        <button class="btn btn-secondary btn-sm" type="button" data-live-action="refresh" data-testid="refresh-live-room">${icon('refresh')}<span>${t('지금 새로고침', 'Refresh now')}</span></button>
+        <button class="btn btn-danger-ghost btn-sm" type="button" data-live-action="close" data-testid="close-live-room">${icon('x')}<span>${t('방 닫기', 'Close room')}</span></button>
       </div>
-      <p class="panel-help">${icon('lock')}<span>보내는 데이터는 랜덤 익명 ID와 유형 코드뿐이에요. 이름·점수·답변·기기 정보는 보내지 않아요.</span></p>`;
+      <p class="panel-help">${icon('lock')}<span>${t('보내는 데이터는 랜덤 익명 ID와 유형 코드뿐이에요. 이름·점수·답변·기기 정보는 보내지 않아요.', 'Only a random anonymous ID and type code are sent. Names, scores, answers, and device info are not sent.')}</span></p>`;
     renderQr(link);
   };
 
@@ -165,19 +181,34 @@ export function mountLiveRoomPanel(root: HTMLElement): () => void {
       if (!outcome.ok) {
         lastError =
           outcome.reason === 'invalid'
-            ? '방을 만들지 못했어요. 잠시 뒤 다시 시도하거나 한 기기 집계로 계속해 주세요.'
-            : '서버에 연결하지 못했어요. 연결을 확인하거나 한 기기 집계로 계속해 주세요.';
+            ? t(
+                '방을 만들지 못했어요. 잠시 뒤 다시 시도하거나 한 기기 집계로 계속해 주세요.',
+                'Could not create the room. Try again in a moment or keep going with a single-device tally.',
+              )
+            : t(
+                '서버에 연결하지 못했어요. 연결을 확인하거나 한 기기 집계로 계속해 주세요.',
+                'Could not connect to the server. Check your connection or keep going with a single-device tally.',
+              );
         render();
         return;
       }
-      lastStatus = '집계를 불러오는 중…';
+      lastStatus = t('집계를 불러오는 중…', 'Loading tally…');
       lastError = '';
       store.saveLiveRoom({ code: outcome.code, hostToken, expiresAt: outcome.expiresAt });
       render();
       startPolling();
-      toast(`실시간 방을 열었어요. 참여 코드 ${outcome.code}`, 'success');
+      toast(
+        t(
+          `실시간 방을 열었어요. 참여 코드 ${outcome.code}`,
+          `Live room opened. Join code: ${outcome.code}`,
+        ),
+        'success',
+      );
       announce(
-        `실시간 방을 열었어요. 참여 코드는 ${outcome.code}이고, 학생은 링크나 QR로 들어와요.`,
+        t(
+          `실시간 방을 열었어요. 참여 코드는 ${outcome.code}이고, 학생은 링크나 QR로 들어와요.`,
+          `Live room opened. The join code is ${outcome.code}, and students join through the link or QR code.`,
+        ),
       );
       return;
     }
@@ -190,8 +221,8 @@ export function mountLiveRoomPanel(root: HTMLElement): () => void {
       try {
         if (navigator.clipboard?.writeText) {
           await navigator.clipboard.writeText(link);
-          toast('참여 링크를 복사했어요.', 'success');
-          announce('참여 링크를 복사했어요.');
+          toast(t('참여 링크를 복사했어요.', 'Join link copied.'), 'success');
+          announce(t('참여 링크를 복사했어요.', 'Join link copied.'));
           return;
         }
       } catch {
@@ -203,7 +234,7 @@ export function mountLiveRoomPanel(root: HTMLElement): () => void {
 
     if (action === 'refresh') {
       lastError = '';
-      lastStatus = '불러오는 중…';
+      lastStatus = t('불러오는 중…', 'Loading…');
       updateStatusEl();
       void poll();
       return;
@@ -211,11 +242,17 @@ export function mountLiveRoomPanel(root: HTMLElement): () => void {
 
     if (action === 'close') {
       const confirmed = await openConfirmDialog({
-        title: '실시간 방을 닫을까요?',
-        message: '학생들이 더 이상 유형을 보낼 수 없어요.',
-        detail: '지금까지 모인 분포는 이 기기에 남아요. 방은 24시간이 지나면 자동으로도 닫혀요.',
-        confirmLabel: '방 닫기',
-        cancelLabel: '취소',
+        title: t('실시간 방을 닫을까요?', 'Close the live room?'),
+        message: t(
+          '학생들이 더 이상 유형을 보낼 수 없어요.',
+          'Students can no longer send their types.',
+        ),
+        detail: t(
+          '지금까지 모인 분포는 이 기기에 남아요. 방은 24시간이 지나면 자동으로도 닫혀요.',
+          'The distribution collected so far stays on this device. The room also closes automatically after 24 hours.',
+        ),
+        confirmLabel: t('방 닫기', 'Close room'),
+        cancelLabel: t('취소', 'Cancel'),
         tone: 'danger',
         iconName: 'x',
       });
@@ -227,11 +264,33 @@ export function mountLiveRoomPanel(root: HTMLElement): () => void {
       store.saveLiveRoom(null);
       render();
       if (closed) {
-        toast('실시간 방을 닫았어요. 지금까지 모인 분포는 이 기기에 남아요.', 'success');
-        announce('실시간 방을 닫았어요. 지금까지 모인 분포는 이 기기에 남아요.');
+        toast(
+          t(
+            '실시간 방을 닫았어요. 지금까지 모인 분포는 이 기기에 남아요.',
+            'Live room closed. The distribution collected so far stays on this device.',
+          ),
+          'success',
+        );
+        announce(
+          t(
+            '실시간 방을 닫았어요. 지금까지 모인 분포는 이 기기에 남아요.',
+            'Live room closed. The distribution collected so far stays on this device.',
+          ),
+        );
       } else {
-        toast('이 기기에서 방 연결을 닫았어요. 서버 방은 24시간 뒤 자동으로 닫혀요.', 'info');
-        announce('이 기기에서 방 연결을 닫았어요. 서버 방은 24시간 뒤 자동으로 닫혀요.');
+        toast(
+          t(
+            '이 기기에서 방 연결을 닫았어요. 서버 방은 24시간 뒤 자동으로 닫혀요.',
+            'Closed the room connection on this device. The server room closes automatically after 24 hours.',
+          ),
+          'info',
+        );
+        announce(
+          t(
+            '이 기기에서 방 연결을 닫았어요. 서버 방은 24시간 뒤 자동으로 닫혀요.',
+            'Closed the room connection on this device. The server room closes automatically after 24 hours.',
+          ),
+        );
       }
     }
   });

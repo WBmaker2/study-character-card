@@ -8,7 +8,9 @@ import {
 } from './app/pwa';
 import { currentRoute, navigate, onRouteChange, type Route } from './app/router';
 import { localStore, store } from './app/store';
+import { setContentLocale } from './domain/content';
 import type { Settings } from './domain/types';
+import { applyLocale, DEFAULT_LOCALE, type Locale, t } from './i18n';
 import { renderClassDistribution } from './ui/class-distribution';
 import { announce, query } from './ui/dom';
 import { renderExamRoutine } from './ui/exam-routine';
@@ -23,13 +25,67 @@ import { toast } from './ui/toast';
 
 type Cleanup = (() => void) | null;
 
+let activeLocale: Locale = DEFAULT_LOCALE;
+
+function setText(id: string, text: string): void {
+  const el = document.getElementById(id);
+  if (el) el.textContent = text;
+}
+
+/** index.html의 정적 문구(헤더·푸터·저장 안내·PWA 배너)를 현재 언어로 맞춘다. */
+function applyChromeCopy(): void {
+  document.title = t(
+    '공부 캐릭터 카드 · 9문항 공부 습관 테스트',
+    'Study Character Card · 9-question study habit test',
+  );
+  setText('skip-link', t('본문 바로가기', 'Skip to main content'));
+  document
+    .querySelector('.brand')
+    ?.setAttribute('aria-label', t('공부 캐릭터 카드 홈', 'Study Character Card home'));
+  document.getElementById('header-nav')?.setAttribute('aria-label', t('주요 메뉴', 'Main menu'));
+  document
+    .getElementById('nav-class')
+    ?.setAttribute('aria-label', t('우리 반 분포', 'Class distribution'));
+  setText('nav-class-label', t('우리 반 분포', 'Class distribution'));
+  document.getElementById('open-settings')?.setAttribute('aria-label', t('설정', 'Settings'));
+  setText(
+    'storage-warning-text',
+    t(
+      '이 브라우저에서는 기록이 저장되지 않아요. 탭을 닫으면 지난 결과·실험 노트·학급 분포가 사라져요.',
+      'Records cannot be saved in this browser. If you close the tab, past results, experiment notes, and class distribution will disappear.',
+    ),
+  );
+  setText('storage-warning-close', t('확인', 'OK'));
+  setText(
+    'footer-line-text',
+    t('재미로 보는 공부 습관 힌트 · 진단 아님', 'A playful study-habit hint · not a diagnosis'),
+  );
+  setText('footer-local-text', t('이 기기에만 저장돼요', 'Saved only on this device'));
+  setText(
+    'pwa-banner-text',
+    t(
+      '새 버전이 준비됐어요. 새로고침하면 최신 내용으로 바뀌어요.',
+      'A new version is ready. Reload to get the latest content.',
+    ),
+  );
+  setText('pwa-reload', t('새로고침', 'Reload'));
+  setText('pwa-dismiss', t('나중에', 'Later'));
+}
+
 function applySettings(settings: Settings): void {
   const root = document.documentElement;
   root.dataset.fontSize = settings.fontSize;
   root.dataset.reducedMotion = settings.reducedMotion ? 'true' : 'false';
+  if (settings.locale !== activeLocale) {
+    activeLocale = applyLocale(settings.locale);
+    setContentLocale(activeLocale);
+    applyChromeCopy();
+    setupStaticChrome();
+  }
 }
 
 function setupStaticChrome(): void {
+  applyChromeCopy();
   const brandWrap = document.getElementById('brand-mark');
   if (brandWrap) brandWrap.innerHTML = brandMark();
   const navIcon = document.getElementById('nav-class-icon');
@@ -38,10 +94,12 @@ function setupStaticChrome(): void {
   if (settingsIcon) settingsIcon.innerHTML = icon('settings');
   const versionEl = document.getElementById('app-version');
   if (versionEl)
-    versionEl.textContent = `v${typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '1.0.0'}`;
+    versionEl.textContent = `v${typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '1.3.0'}`;
 }
 
 function setup(): void {
+  activeLocale = applyLocale(store.get().settings.locale);
+  setContentLocale(activeLocale);
   // 이 기기에 저장된 학급 맞춤 문항이 있으면 검증 후 기본 콘텐츠 대신 적용한다.
   store.restoreCustomContent();
   setupStaticChrome();
@@ -120,8 +178,16 @@ function setup(): void {
         applySettings(store.get().settings);
         navigate('/home');
         window.setTimeout(() => {
-          toast('이 기기의 데이터를 모두 지웠어요.', 'success');
-          announce('이 기기의 데이터를 모두 지웠어요. 시작 화면으로 돌아왔어요.');
+          toast(
+            t('이 기기의 데이터를 모두 지웠어요.', 'Erased all data on this device.'),
+            'success',
+          );
+          announce(
+            t(
+              '이 기기의 데이터를 모두 지웠어요. 시작 화면으로 돌아왔어요.',
+              'Erased all data on this device. Back to the start screen.',
+            ),
+          );
         }, 120);
       },
     });
@@ -168,7 +234,13 @@ function setupPwaUi(): void {
   });
   dismissBtn?.addEventListener('click', () => {
     dismissPwaUpdate();
-    toast('새 버전은 다음에 다시 알려 드릴게요.', 'info');
+    toast(
+      t(
+        '새 버전은 다음에 다시 알려 드릴게요.',
+        'We will remind you about the new version next time.',
+      ),
+      'info',
+    );
   });
 
   // localStorage를 쓸 수 없는 브라우저(사생활 보호 모드 등)에서는 기록이 남지 않음을 미리 알린다.

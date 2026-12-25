@@ -7,6 +7,7 @@ import {
   withClassDelta,
 } from '../domain/distribution';
 import { TYPE_CODES, type TypeCode } from '../domain/types';
+import { t } from '../i18n';
 import { announce, escapeHtml, query, queryAll } from './dom';
 import { icon } from './icons';
 import { stampBadgeHtml } from './stamp';
@@ -30,10 +31,10 @@ export function openQuickTallyDialog(): void {
         <span class="tally-code">${escapeHtml(code)}</span>
         <span class="tally-name">${escapeHtml(type.name)}</span>
       </div>
-      <div class="stepper" role="group" aria-label="${escapeHtml(type.name)} 인원 세기">
-        <button class="stepper-btn stepper-btn--minus" type="button" data-action="minus" data-code="${code}" aria-label="${escapeHtml(type.name)} 한 명 빼기">${icon('minus')}</button>
-        <input class="stepper-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="0" data-action="input" data-code="${code}" aria-label="${escapeHtml(type.name)} 인원 수" />
-        <button class="stepper-btn stepper-btn--plus" type="button" data-action="plus" data-code="${code}" aria-label="${escapeHtml(type.name)} 한 명 추가">${icon('plus')}</button>
+      <div class="stepper" role="group" aria-label="${escapeHtml(t(`${type.name} 인원 세기`, `Count ${type.name}`))}">
+        <button class="stepper-btn stepper-btn--minus" type="button" data-action="minus" data-code="${code}" aria-label="${escapeHtml(t(`${type.name} 한 명 빼기`, `Decrease ${type.name} by 1`))}">${icon('minus')}</button>
+        <input class="stepper-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="0" data-action="input" data-code="${code}" aria-label="${escapeHtml(t(`${type.name} 인원 수`, `${type.name} student count`))}" />
+        <button class="stepper-btn stepper-btn--plus" type="button" data-action="plus" data-code="${code}" aria-label="${escapeHtml(t(`${type.name} 한 명 추가`, `Increase ${type.name} by 1`))}">${icon('plus')}</button>
       </div>
     </li>`;
   }).join('');
@@ -41,18 +42,18 @@ export function openQuickTallyDialog(): void {
   dialog.innerHTML = `<div class="modal-card tally-card">
     <div class="modal-head">
       <div>
-        <p class="modal-kicker">교사용 · 한 기기 집계</p>
-        <h2 class="modal-title" id="tally-modal-title">손들기 빠른 집계</h2>
+        <p class="modal-kicker">${t('교사용 · 한 기기 집계', 'For teachers · Single-device tally')}</p>
+        <h2 class="modal-title" id="tally-modal-title">${t('손들기 빠른 집계', 'Quick hand-raise tally')}</h2>
       </div>
-      <button type="button" class="icon-close-btn" data-action="close" aria-label="손들기 빠른 집계 닫기">${icon('x')}</button>
+      <button type="button" class="icon-close-btn" data-action="close" aria-label="${t('손들기 빠른 집계 닫기', 'Close quick hand-raise tally')}">${icon('x')}</button>
     </div>
-    <p class="modal-message" id="tally-modal-desc">학생이 손을 들면 그 유형의 <strong>+</strong> 버튼을 눌러 세어 보세요. 숫자를 직접 고쳐도 돼요.</p>
+    <p class="modal-message" id="tally-modal-desc">${t('학생이 손을 들면 그 유형의 <strong>+</strong> 버튼을 눌러 세어 보세요. 숫자를 직접 고쳐도 돼요.', 'When a student raises their hand, press the <strong>+</strong> button for that type to count them. You can also type the number directly.')}</p>
     <p class="tally-summary" data-tally-summary role="status" aria-live="polite"></p>
     <p class="tally-message" data-tally-message role="status" aria-live="polite"></p>
     <ul class="tally-list">${rows}</ul>
     <div class="modal-actions">
-      <button type="button" class="btn btn-secondary" id="undo-tally" data-testid="undo-tally" disabled>${icon('undo')}<span>방금 집계 되돌리기</span></button>
-      <button type="button" class="btn btn-primary" data-action="close">분포 보기</button>
+      <button type="button" class="btn btn-secondary" id="undo-tally" data-testid="undo-tally" disabled>${icon('undo')}<span>${t('방금 집계 되돌리기', 'Undo last tally')}</span></button>
+      <button type="button" class="btn btn-primary" data-action="close">${t('분포 보기', 'View distribution')}</button>
     </div>
   </div>`;
 
@@ -74,10 +75,22 @@ export function openQuickTallyDialog(): void {
     const capText =
       data.total > 0
         ? remaining === 0
-          ? `학급 인원 ${data.total}명을 모두 채웠어요.`
-          : `학급 인원 ${data.total}명 중 ${remaining}명 남았어요.`
-        : '학급 인원은 분포 화면에서 정할 수 있어요. (0명이면 제한 없음)';
-    summaryEl.textContent = `지금까지 ${total}명 집계 · ${capText}`;
+          ? t(
+              `학급 인원 ${data.total}명을 모두 채웠어요.`,
+              `The class size of ${data.total} is full.`,
+            )
+          : t(
+              `학급 인원 ${data.total}명 중 ${remaining}명 남았어요.`,
+              `${remaining} of ${data.total} spots left.`,
+            )
+        : t(
+            '학급 인원은 분포 화면에서 정할 수 있어요. (0명이면 제한 없음)',
+            'Set the class size on the distribution screen. (0 means no limit)',
+          );
+    summaryEl.textContent = t(
+      `지금까지 ${total}명 집계 · ${capText}`,
+      `${total} ${total === 1 ? 'student' : 'students'} counted so far · ${capText}`,
+    );
     messageEl.textContent = message;
     messageEl.classList.toggle('is-visible', message.length > 0);
     undoBtn.disabled = !store.canUndoClassChange();
@@ -98,7 +111,10 @@ export function openQuickTallyDialog(): void {
     const data = store.get().classCounts;
     const current = data.counts[code];
     if (delta > 0 && remainingCapacity(data) === 0) {
-      message = `학급 인원 ${data.total}명을 모두 채웠어요. 인원 수를 늘리거나 분포를 초기화한 뒤 다시 세어 주세요.`;
+      message = t(
+        `학급 인원 ${data.total}명을 모두 채웠어요. 인원 수를 늘리거나 분포를 초기화한 뒤 다시 세어 주세요.`,
+        `The class size of ${data.total} is full. Raise the class size or reset the distribution, then count again.`,
+      );
       refresh();
       return;
     }
@@ -116,9 +132,9 @@ export function openQuickTallyDialog(): void {
     if (!(target instanceof Element)) return;
     if (target.closest('#undo-tally')) {
       if (store.undoClassChange()) {
-        message = '방금 한 집계를 되돌렸어요.';
+        message = t('방금 한 집계를 되돌렸어요.', 'Undid the last tally change.');
         refresh();
-        announce('방금 한 집계를 되돌렸어요.');
+        announce(t('방금 한 집계를 되돌렸어요.', 'Undid the last tally change.'));
       }
       return;
     }
@@ -143,7 +159,7 @@ export function openQuickTallyDialog(): void {
     const raw = target.value.trim();
     const parsed = /^\d+$/.test(raw) ? Number(raw) : Number.NaN;
     if (!Number.isInteger(parsed) || parsed < 0 || parsed > 999) {
-      message = '0 이상의 정수로 넣어 주세요.';
+      message = t('0 이상의 정수로 넣어 주세요.', 'Enter a whole number of 0 or more.');
       target.value = String(data.counts[code]);
       refresh();
       return;
@@ -153,8 +169,14 @@ export function openQuickTallyDialog(): void {
       const room = remainingCapacity(data) ?? 0;
       message =
         room === 0
-          ? `학급 인원 ${data.total}명을 모두 채웠어요.`
-          : `학급 인원 ${data.total}명을 넘을 수 없어요. ${room}명 더 넣을 수 있어요.`;
+          ? t(
+              `학급 인원 ${data.total}명을 모두 채웠어요.`,
+              `The class size of ${data.total} is full.`,
+            )
+          : t(
+              `학급 인원 ${data.total}명을 넘을 수 없어요. ${room}명 더 넣을 수 있어요.`,
+              `Cannot go over the class size of ${data.total}. You can add ${room} more.`,
+            );
       target.value = String(data.counts[code]);
       refresh();
       return;

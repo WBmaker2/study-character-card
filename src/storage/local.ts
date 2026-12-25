@@ -21,6 +21,7 @@ import {
   TYPE_CODES,
   type TypeCode,
 } from '../domain/types';
+import { isSupportedLocale, type Locale } from '../i18n';
 import { isValidRoomCode } from '../realtime/room';
 
 export const STORAGE_NAMESPACE = 'study-character:v1';
@@ -181,6 +182,8 @@ function normalizeSettings(value: unknown): Settings {
   if (typeof value.reducedMotion === 'boolean') next.reducedMotion = value.reducedMotion;
   if (value.tone === 'basic' || value.tone === 'senior') next.tone = value.tone as Tone;
   if (typeof value.easyRead === 'boolean') next.easyRead = value.easyRead;
+  if (isSupportedLocale(value.locale)) next.locale = value.locale as Locale;
+  if (typeof value.autoRead === 'boolean') next.autoRead = value.autoRead;
   next.nickname = readStoredNickname(value.nickname);
   return next;
 }

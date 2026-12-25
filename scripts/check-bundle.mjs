@@ -124,6 +124,37 @@ async function main() {
       errors.push(`필수 산출물이 없습니다: dist/${file}`);
     }
   }
+
+  // PWA 매니페스트 필수 필드·아이콘(192/512/maskable) 확인.
+  // (Lighthouse 13에는 PWA 카테고리가 없어 check-bundle에서 설치 요건을 점검한다)
+  try {
+    const manifest = JSON.parse(await readFile(path.join(dist, 'manifest.webmanifest'), 'utf8'));
+    for (const field of ['name', 'short_name', 'start_url', 'display']) {
+      if (!manifest[field]) errors.push(`manifest.webmanifest에 ${field} 값이 없습니다.`);
+    }
+    if (!Array.isArray(manifest.icons)) {
+      errors.push('manifest.webmanifest에 icons 배열이 없습니다.');
+    } else {
+      for (const size of ['192x192', '512x512']) {
+        if (!manifest.icons.some((icon) => icon.sizes === size)) {
+          errors.push(`manifest.webmanifest에 ${size} 아이콘이 없습니다.`);
+        }
+      }
+      if (!manifest.icons.some((icon) => String(icon.purpose ?? '').includes('maskable'))) {
+        errors.push('manifest.webmanifest에 maskable 아이콘이 없습니다.');
+      }
+    }
+  } catch (error) {
+    errors.push(`manifest.webmanifest를 읽지 못했습니다: ${error.message}`);
+  }
+  try {
+    const sw = await readFile(path.join(dist, 'sw.js'), 'utf8');
+    if (!sw.includes('precache') && !/workbox/i.test(sw)) {
+      errors.push('sw.js가 오프라인 캐시(precache/workbox)를 담고 있지 않습니다.');
+    }
+  } catch {
+    // 위 필수 산출물 점검에서 이미 기록됨
+  }
   try {
     const ogSize = (await stat(path.join(dist, 'og-image.png'))).size;
     if (ogSize > 300 * 1024)

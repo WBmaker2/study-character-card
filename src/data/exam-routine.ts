@@ -1,5 +1,6 @@
 import type { ExamRoutine } from '../domain/exam-routine';
 import type { TypeCode } from '../domain/types';
+import { getLocale, type Locale } from '../i18n';
 
 /**
  * 유형별 시험 기간 루틴 카드(3일 전·하루 전·당일 각 3개).
@@ -151,3 +152,156 @@ export const EXAM_ROUTINES: Record<TypeCode, ExamRoutine> = {
     ],
   },
 };
+
+/** 영어 시험 기간 루틴 카드(한국어와 같은 8유형 × 3단계 × 3개). */
+export const EXAM_ROUTINES_EN: Record<TypeCode, ExamRoutine> = {
+  MPS: {
+    code: 'MPS',
+    d3: [
+      'Spend the first 30 minutes of your morning on one subject you find hardest.',
+      'List your tasks for each subject in order, and add breaks to your plan too.',
+      'Find a quiet spot and try a 25-minute solo focus session.',
+    ],
+    d1: [
+      'Skip new workbooks today and review only your notes and summaries.',
+      'Put the schedule and supplies for tomorrow on your desk the night before.',
+      'Go to bed 30 minutes early so your mind feels clear in the morning.',
+    ],
+    day: [
+      'Spend 10 minutes in the morning skimming key points of your most important subject.',
+      'Read each question to the end, then calmly solve the ones you can.',
+      'Between tests, skip answer checks and get ready for the next subject.',
+    ],
+  },
+  MPT: {
+    code: 'MPT',
+    d3: [
+      'In the morning, write your subject order and check the timetable with a partner.',
+      'Make time to explain one tricky problem each with a friend.',
+      'When you finish your tasks, take a break with a favorite song.',
+    ],
+    d1: [
+      'Swap key summaries with a friend and fill in what you missed.',
+      'Write down your supplies and exam schedule, and pack them early.',
+      'It is okay if you did not finish your plan. Do the most important things first.',
+    ],
+    day: [
+      'Wake up your mind by sharing one key point each with a friend.',
+      'Do not rush to keep up with a friend. Solve at your own speed.',
+      'After a test, talk with a friend and reset your mood for the next subject.',
+    ],
+  },
+  MIS: {
+    code: 'MIS',
+    d3: [
+      'In the morning, jot down three study methods to try today.',
+      'Start with just 15 minutes on the subject you find hardest.',
+      'Put your phone away and try a new spot that helps you focus.',
+    ],
+    d1: [
+      'Stick with the methods that worked well instead of trying new ones.',
+      'Highlight the must-review parts for each subject.',
+      'Write three tasks for tomorrow morning and stick the note on your desk.',
+    ],
+    day: [
+      'It is okay if your morning plan slips. Start with the questions in front of you.',
+      'Read each question fully, then quickly pick the ones you can solve.',
+      'Let go of finished tests and save your energy for the next subject.',
+    ],
+  },
+  MIT: {
+    code: 'MIT',
+    d3: [
+      'Try studying with a friend by taking turns teaching for 20 minutes.',
+      'In the morning, start with 15 minutes on your hardest subject.',
+      'Write three tasks for today in big letters and post them where you can see.',
+    ],
+    d1: [
+      'Solve one key problem at a time with a friend and spot gaps together.',
+      'Pack your supplies and put your exam schedule in your bag.',
+      'Do not stay up late. Go to bed a little earlier than usual.',
+    ],
+    day: [
+      'In the morning, take five minutes to say key points to a friend.',
+      'Read each question to the end, then start with the easy ones.',
+      'Between tests, skip answer talk and prepare only what the next subject needs.',
+    ],
+  },
+  EPS: {
+    code: 'EPS',
+    d3: [
+      'Before evening study, list what to do for each subject in order.',
+      'Set aside 30 minutes in a quiet room for your hardest subject first.',
+      'When study ends for the day, write three tasks for tomorrow.',
+    ],
+    d1: [
+      'Cut back on new material and review your notes and summaries.',
+      'Get your exam schedule and supplies ready ahead of time.',
+      'Go to bed a little early to keep your energy up for tomorrow.',
+    ],
+    day: [
+      'After waking up, spend 10 minutes skimming key points of your hardest subject.',
+      'Read each question fully, then calmly work through them in your planned order.',
+      'Between tests, find a quiet spot and review only the key points for the next subject.',
+    ],
+  },
+  EPT: {
+    code: 'EPT',
+    d3: [
+      'In the evening, set your study order with a friend and check the timetable together.',
+      'Take turns explaining one tough problem each with a friend.',
+      'When your planned study is done, take a 10-minute break together.',
+    ],
+    d1: [
+      'Share key summaries with a friend and fill in the missing parts.',
+      'Write down your schedule and supplies, and pack them in your bag early.',
+      'Do not stay up late. Go to bed at the time you set.',
+    ],
+    day: [
+      'In the morning, cheer each other on and share one key point with a friend.',
+      'Do not let a friend set your pace. Follow your planned order.',
+      'After a test, focus on getting ready for the next subject instead of checking answers.',
+    ],
+  },
+  EIS: {
+    code: 'EIS',
+    d3: [
+      'In the evening, start with just 20 minutes on your hardest subject.',
+      'Pick two study methods to try today and keep them simple.',
+      'Leave your phone in another room and set up a spot where you can focus.',
+    ],
+    d1: [
+      'Instead of a new workbook, redo only the questions you got wrong.',
+      'Mark the parts you must review for each subject.',
+      'Even if you feel like doing more, go to bed at your set time.',
+    ],
+    day: [
+      'It is okay to have no morning plan. Start with one important subject now.',
+      'Read each question to the end, then quickly pick the ones you can solve.',
+      'Let go of finished tests and save your energy for the next subject.',
+    ],
+  },
+  EIT: {
+    code: 'EIT',
+    d3: [
+      'Try studying with a friend by taking turns teaching for 20 minutes.',
+      'Before evening study, write three tasks for today in big letters.',
+      'When study ends, tell a friend one thing you learned today.',
+    ],
+    d1: [
+      'Solve one key problem at a time with a friend and check for gaps.',
+      'Pack your supplies and put your exam schedule in your bag.',
+      'Do not stay up late. Go to bed at the time you set.',
+    ],
+    day: [
+      'In the morning, take five minutes to share key points with a friend.',
+      'Start with easy questions, and mark any you get stuck on before moving on.',
+      'Between tests, skip answer talk and bring only what the next subject needs.',
+    ],
+  },
+};
+
+/** 현재 언어에 맞는 시험 기간 루틴 데이터를 돌려준다. */
+export function examRoutinesFor(locale: Locale = getLocale()): Record<TypeCode, ExamRoutine> {
+  return locale === 'en' ? EXAM_ROUTINES_EN : EXAM_ROUTINES;
+}

@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { normalizeClassExperiment } from './class-experiment';
 import { emptyTypeCounts, sanitizeCount, totalParticipants } from './distribution';
 import { MAX_CLASS_SNAPSHOTS, normalizeClassSnapshot } from './snapshots';
@@ -75,22 +76,56 @@ export function parseClassBackup(raw: string, now: number = Date.now()): ParseBa
   try {
     parsed = JSON.parse(raw);
   } catch {
-    return { ok: false, message: '백업 파일을 읽지 못했어요. JSON 파일인지 확인해 주세요.' };
+    return {
+      ok: false,
+      message: t(
+        '백업 파일을 읽지 못했어요. JSON 파일인지 확인해 주세요.',
+        'Could not read the backup file. Check that it is a JSON file.',
+      ),
+    };
   }
   if (!isRecord(parsed)) {
-    return { ok: false, message: '공부 캐릭터 카드 학급 분포 백업 파일이 아니에요.' };
+    return {
+      ok: false,
+      message: t(
+        '공부 캐릭터 카드 학급 분포 백업 파일이 아니에요.',
+        'This is not a Study Character Card class distribution backup file.',
+      ),
+    };
   }
   if (parsed.app !== BACKUP_APP || parsed.kind !== BACKUP_KIND) {
-    return { ok: false, message: '공부 캐릭터 카드 학급 분포 백업 파일이 아니에요.' };
+    return {
+      ok: false,
+      message: t(
+        '공부 캐릭터 카드 학급 분포 백업 파일이 아니에요.',
+        'This is not a Study Character Card class distribution backup file.',
+      ),
+    };
   }
   if (parsed.version !== BACKUP_VERSION) {
-    return { ok: false, message: '지원하지 않는 백업 파일 버전이에요.' };
+    return {
+      ok: false,
+      message: t(
+        '지원하지 않는 백업 파일 버전이에요.',
+        'This backup file version is not supported.',
+      ),
+    };
   }
   if (!isRecord(parsed.classCounts) || !isRecord(parsed.classCounts.counts)) {
-    return { ok: false, message: '백업 파일에 학급 분포가 없어요.' };
+    return {
+      ok: false,
+      message: t('백업 파일에 학급 분포가 없어요.', 'The backup file has no class distribution.'),
+    };
   }
   const normalized = normalizeCounts(parsed.classCounts.counts, parsed.classCounts.total);
-  if (!normalized) return { ok: false, message: '백업 파일의 학급 분포를 읽지 못했어요.' };
+  if (!normalized)
+    return {
+      ok: false,
+      message: t(
+        '백업 파일의 학급 분포를 읽지 못했어요.',
+        'Could not read the class distribution in the backup file.',
+      ),
+    };
   const updatedAt =
     typeof parsed.classCounts.updatedAt === 'number' &&
     Number.isFinite(parsed.classCounts.updatedAt) &&

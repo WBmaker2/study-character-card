@@ -1,3 +1,5 @@
+import type { Locale } from '../i18n';
+
 export const AXES = ['morning', 'planner', 'together'] as const;
 export type Axis = (typeof AXES)[number];
 
@@ -117,6 +119,10 @@ export interface Settings {
   tone: Tone;
   /** 문항을 더 짧고 쉬운 말(easyText)로 보여 준다. 채점·결과는 같다. */
   easyRead: boolean;
+  /** 화면·콘텐츠 언어(ko: 한국어, en: English) */
+  locale: Locale;
+  /** 새 문항을 처음 볼 때 자동으로 읽어줄지 (수동 읽어주기 버튼은 항상 동작) */
+  autoRead: boolean;
 }
 
 export type ExperimentStatus = 'active' | 'done';
@@ -165,6 +171,8 @@ export const DEFAULT_SETTINGS: Settings = {
   nickname: '',
   tone: 'basic',
   easyRead: false,
+  locale: 'ko',
+  autoRead: true,
 };
 
 export const CARD_THEMES: readonly CardTheme[] = ['basic', 'sunset', 'forest'];

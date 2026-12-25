@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import {
   ANSWER_VALUES,
   type AnswerValue,
@@ -111,7 +112,7 @@ export function readAxis(axis: Axis, score: number, pack: ContentPack): AxisRead
     otherLabel,
     leaningScore,
     otherScore: MAX_AXIS_SCORE - leaningScore,
-    text: `${leaningLabel} 쪽 ${leaningScore}/9`,
+    text: t(`${leaningLabel} 쪽 ${leaningScore}/9`, `${leaningLabel} side ${leaningScore}/9`),
     rawText: `${meta.highLabel} ${score} · ${meta.lowLabel} ${MAX_AXIS_SCORE - score}`,
   };
 }

@@ -1,5 +1,6 @@
 import { getType } from '../domain/content';
 import type { TestResult, Tone } from '../domain/types';
+import { t } from '../i18n';
 import { dataUrlToBlob, isIosLike, isMobileDevice, pngFileName } from './dom';
 import { buildTextSummary, CARD_FIXED_WIDTH } from './result-card';
 
@@ -105,15 +106,18 @@ export function showImageFallbackDialog(
   options: { message?: string } = {},
 ): void {
   const { dialog, title, message, body, actions } = createFallbackDialog();
-  title.textContent = '카드 이미지를 저장하는 방법';
+  title.textContent = t('카드 이미지를 저장하는 방법', 'How to save the card image');
   message.textContent =
     options.message ??
-    '이미지를 길게 눌러 저장하거나 인쇄로 저장해 주세요. 컴퓨터에서는 이미지를 오른쪽 클릭해 저장할 수도 있어요.';
+    t(
+      '이미지를 길게 눌러 저장하거나 인쇄로 저장해 주세요. 컴퓨터에서는 이미지를 오른쪽 클릭해 저장할 수도 있어요.',
+      'Long-press the image to save it, or save it with Print. On a computer you can also right-click the image to save it.',
+    );
 
   if (dataUrl) {
     const img = document.createElement('img');
     img.src = dataUrl;
-    img.alt = '저장할 공부 캐릭터 카드 이미지';
+    img.alt = t('저장할 공부 캐릭터 카드 이미지', 'Study Character Card image to save');
     img.className = 'save-fallback-image';
     body.appendChild(img);
   }
@@ -121,7 +125,7 @@ export function showImageFallbackDialog(
   const printBtn = document.createElement('button');
   printBtn.type = 'button';
   printBtn.className = 'btn btn-primary';
-  printBtn.textContent = '인쇄로 저장하기';
+  printBtn.textContent = t('인쇄로 저장하기', 'Save with Print');
   printBtn.addEventListener('click', () => {
     dialog.close();
     window.setTimeout(() => window.print(), 50);
@@ -130,7 +134,7 @@ export function showImageFallbackDialog(
   const closeBtn = document.createElement('button');
   closeBtn.type = 'button';
   closeBtn.className = 'btn btn-secondary';
-  closeBtn.textContent = '닫기';
+  closeBtn.textContent = t('닫기', 'Close');
   closeBtn.addEventListener('click', () => dialog.close());
 
   actions.append(closeBtn, printBtn);
@@ -159,7 +163,10 @@ export async function saveCardPng(
     } catch (error) {
       console.error('카드 PNG 생성 실패', error);
       showImageFallbackDialog(null, {
-        message: '이미지를 바로 만들지 못했어요. 인쇄로 저장하거나 잠시 뒤 다시 시도해 주세요.',
+        message: t(
+          '이미지를 바로 만들지 못했어요. 인쇄로 저장하거나 잠시 뒤 다시 시도해 주세요.',
+          'Could not create the image right away. Save with Print or try again in a moment.',
+        ),
       });
       return { ok: false, reason: 'failed' };
     }
@@ -212,8 +219,11 @@ async function sharePngFile(png: CardPng, result: TestResult): Promise<ShareResu
     if (!navigator.canShare({ files: [file] })) return 'unsupported';
     await navigator.share({
       files: [file],
-      title: `공부 캐릭터 카드 · ${type.name}`,
-      text: `나의 공부 캐릭터는 ${type.name} (${type.code})! 재미로 보는 공부 습관 힌트예요.`,
+      title: t(`공부 캐릭터 카드 · ${type.name}`, `Study Character Card · ${type.name}`),
+      text: t(
+        `나의 공부 캐릭터는 ${type.name} (${type.code})! 재미로 보는 공부 습관 힌트예요.`,
+        `My study character is ${type.name} (${type.code})! This is a playful study-habit hint.`,
+      ),
     });
     return 'shared';
   } catch (error) {
@@ -236,7 +246,10 @@ export async function shareCardImage(
     } catch (error) {
       console.error('공유용 카드 이미지 생성 실패', error);
       showImageFallbackDialog(null, {
-        message: '공유할 이미지를 만들지 못했어요. 인쇄로 저장하거나 잠시 뒤 다시 시도해 주세요.',
+        message: t(
+          '공유할 이미지를 만들지 못했어요. 인쇄로 저장하거나 잠시 뒤 다시 시도해 주세요.',
+          'Could not create the image to share. Save with Print or try again in a moment.',
+        ),
       });
       return 'failed';
     }
@@ -267,7 +280,10 @@ export async function saveCardToGallery(
     } catch (error) {
       console.error('카드 PNG 생성 실패', error);
       showImageFallbackDialog(null, {
-        message: '이미지를 바로 만들지 못했어요. 인쇄로 저장하거나 잠시 뒤 다시 시도해 주세요.',
+        message: t(
+          '이미지를 바로 만들지 못했어요. 인쇄로 저장하거나 잠시 뒤 다시 시도해 주세요.',
+          'Could not create the image right away. Save with Print or try again in a moment.',
+        ),
       });
       return { ok: false, reason: 'failed' };
     }
@@ -277,7 +293,10 @@ export async function saveCardToGallery(
   if (outcome === 'cancelled') return { ok: false, reason: 'cancelled', png };
   if (outcome === 'unsupported') return { ok: false, reason: 'unsupported', png };
   showImageFallbackDialog(png.dataUrl, {
-    message: '공유 시트를 열지 못했어요. 이미지를 길게 눌러 저장하거나 인쇄로 저장해 주세요.',
+    message: t(
+      '공유 시트를 열지 못했어요. 이미지를 길게 눌러 저장하거나 인쇄로 저장해 주세요.',
+      'Could not open the share sheet. Long-press the image to save it, or save it with Print.',
+    ),
   });
   return { ok: false, reason: 'failed', png };
 }
@@ -307,23 +326,29 @@ export function showTextCopyDialog(text: string): void {
   card.className = 'modal-card';
   const title = document.createElement('h2');
   title.className = 'modal-title';
-  title.textContent = '요약을 직접 복사해 주세요';
+  title.textContent = t('요약을 직접 복사해 주세요', 'Copy the summary yourself');
   title.id = 'copy-modal-title';
   const message = document.createElement('p');
   message.className = 'modal-message';
-  message.textContent = '아래 내용을 길게 눌러 전체 선택한 뒤 복사해 주세요.';
+  message.textContent = t(
+    '아래 내용을 길게 눌러 전체 선택한 뒤 복사해 주세요.',
+    'Long-press the text below, select all, and copy it.',
+  );
   const textarea = document.createElement('textarea');
   textarea.className = 'copy-textarea';
   textarea.readOnly = true;
   textarea.rows = 10;
   textarea.value = text; // 사용자 입력이 아닌 정적 요약이지만 항상 value로만 넣는다.
-  textarea.setAttribute('aria-label', '공부 캐릭터 카드 텍스트 요약');
+  textarea.setAttribute(
+    'aria-label',
+    t('공부 캐릭터 카드 텍스트 요약', 'Study Character Card text summary'),
+  );
   const actions = document.createElement('div');
   actions.className = 'modal-actions';
   const closeBtn = document.createElement('button');
   closeBtn.type = 'button';
   closeBtn.className = 'btn btn-primary';
-  closeBtn.textContent = '닫기';
+  closeBtn.textContent = t('닫기', 'Close');
   closeBtn.addEventListener('click', () => dialog.close());
   actions.appendChild(closeBtn);
   card.append(title, message, textarea, actions);

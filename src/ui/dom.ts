@@ -15,9 +15,18 @@ export function pad2(value: number): string {
   return String(value).padStart(2, '0');
 }
 
-/** 예: 2026. 12. 24. */
+import { getLocale } from '../i18n';
+
+/** 예: 2026. 12. 24. / Dec 24, 2026 */
 export function formatDateKo(timestamp: number): string {
   const date = new Date(timestamp);
+  if (getLocale() === 'en') {
+    return new Intl.DateTimeFormat('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    }).format(date);
+  }
   return `${date.getFullYear()}. ${date.getMonth() + 1}. ${date.getDate()}.`;
 }
 
@@ -27,9 +36,18 @@ export function formatDateDot(timestamp: number): string {
   return `${date.getFullYear()}.${pad2(date.getMonth() + 1)}.${pad2(date.getDate())}`;
 }
 
-/** 예: 2026. 12. 24. 오후 3:05 */
+/** 예: 2026. 12. 24. 오후 3:05 / Dec 24, 2026, 3:05 PM */
 export function formatDateTimeKo(timestamp: number): string {
   const date = new Date(timestamp);
+  if (getLocale() === 'en') {
+    return new Intl.DateTimeFormat('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    }).format(date);
+  }
   const hours = date.getHours();
   const period = hours < 12 ? '오전' : '오후';
   const hour12 = hours % 12 === 0 ? 12 : hours % 12;

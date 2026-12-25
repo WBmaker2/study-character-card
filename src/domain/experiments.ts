@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { isTypeCode } from './content';
 import type { ExperimentEntry, TypeCode } from './types';
 
@@ -27,10 +28,21 @@ export function sanitizeReflection(raw: unknown): string {
 
 /** 사용자가 입력한 한 줄 돌아보기를 검사한다. (선택 입력, 최대 80자) */
 export function validateReflection(raw: string): ReflectionValidation {
-  if (typeof raw !== 'string') return { ok: false, message: '돌아보기 내용을 다시 확인해 주세요.' };
+  if (typeof raw !== 'string') {
+    return {
+      ok: false,
+      message: t('돌아보기 내용을 다시 확인해 주세요.', 'Please check your reflection again.'),
+    };
+  }
   const value = sanitizeReflection(raw);
   if ([...raw.replace(/\s+/g, ' ').trim()].length > MAX_REFLECTION_LENGTH) {
-    return { ok: false, message: `돌아보기는 ${MAX_REFLECTION_LENGTH}자까지 쓸 수 있어요.` };
+    return {
+      ok: false,
+      message: t(
+        `돌아보기는 ${MAX_REFLECTION_LENGTH}자까지 쓸 수 있어요.`,
+        `Your reflection can be up to ${MAX_REFLECTION_LENGTH} characters.`,
+      ),
+    };
   }
   return { ok: true, value };
 }

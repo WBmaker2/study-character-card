@@ -42,7 +42,7 @@
     <link rel="manifest" href="/manifest.webmanifest" />
   </head>
   <body data-route="home">
-    <a class="skip-link" href="#main">본문 바로가기</a>
+    <a class="skip-link" id="skip-link" href="#main">본문 바로가기</a>
 
     <header class="app-header" id="app-header">
       <div class="header-inner">
@@ -50,10 +50,10 @@
           <span class="brand-mark-wrap" id="brand-mark"></span>
           <span class="brand-text">공부 캐릭터 <span class="brand-text-tail">카드</span></span>
         </a>
-        <nav class="header-nav" aria-label="주요 메뉴">
+        <nav class="header-nav" id="header-nav" aria-label="주요 메뉴">
           <a class="nav-link" id="nav-class" href="#/class" aria-label="우리 반 분포">
             <span class="nav-icon" id="nav-class-icon"></span>
-            <span class="nav-label">우리 반 분포</span>
+            <span class="nav-label" id="nav-class-label">우리 반 분포</span>
           </a>
           <button class="nav-icon-btn" id="open-settings" type="button" aria-label="설정">
             <span id="open-settings-icon"></span>
@@ -64,7 +64,7 @@
 
     <div id="storage-warning" class="storage-warning" role="status" hidden>
       <div class="storage-warning-inner">
-        <span>이 브라우저에서는 기록이 저장되지 않아요. 탭을 닫으면 지난 결과·실험 노트·학급 분포가 사라져요.</span>
+        <span id="storage-warning-text">이 브라우저에서는 기록이 저장되지 않아요. 탭을 닫으면 지난 결과·실험 노트·학급 분포가 사라져요.</span>
         <button type="button" id="storage-warning-close" class="btn btn-secondary btn-sm" aria-label="저장 안내 닫기">확인</button>
       </div>
     </div>
@@ -82,20 +82,20 @@
       <div class="footer-inner">
         <p class="footer-line">
           <span class="footer-dot" aria-hidden="true"></span>
-          재미로 보는 공부 습관 힌트 · 진단 아님
+          <span id="footer-line-text">재미로 보는 공부 습관 힌트 · 진단 아님</span>
         </p>
         <p class="footer-meta">
-          <span>이 기기에만 저장돼요</span>
+          <span id="footer-local-text">이 기기에만 저장돼요</span>
           <span aria-hidden="true">·</span>
           <span id="offline-status" class="offline-status" data-testid="offline-status">오프라인 준비 중…</span>
           <span aria-hidden="true">·</span>
-          <span id="app-version">v1.2.1</span>
+          <span id="app-version">v1.3.0</span>
         </p>
       </div>
     </footer>
 
     <div id="pwa-update-banner" class="pwa-banner" role="status" aria-live="polite" hidden>
-      <span class="pwa-banner-text">새 버전이 준비됐어요. 새로고침하면 최신 내용으로 바뀌어요.</span>
+      <span class="pwa-banner-text" id="pwa-banner-text">새 버전이 준비됐어요. 새로고침하면 최신 내용으로 바뀌어요.</span>
       <div class="pwa-banner-actions">
         <button type="button" id="pwa-reload" class="btn btn-primary btn-sm" data-testid="pwa-reload">새로고침</button>
         <button type="button" id="pwa-dismiss" class="btn btn-secondary btn-sm" data-testid="pwa-dismiss">나중에</button>

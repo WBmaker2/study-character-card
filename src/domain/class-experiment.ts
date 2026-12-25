@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { DAY_MS, sanitizeReflection } from './experiments';
 import type { ClassExperiment } from './types';
 
@@ -16,20 +17,32 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 /** 환경 실험 문구를 한 줄로 정리하고 2~40자 범위인지 확인한다. */
 export function validateClassExperimentText(raw: string): ClassExperimentTextValidation {
   if (typeof raw !== 'string') {
-    return { ok: false, message: '환경 실험 문구를 다시 확인해 주세요.' };
+    return {
+      ok: false,
+      message: t(
+        '환경 실험 문구를 다시 확인해 주세요.',
+        'Please check the class experiment text again.',
+      ),
+    };
   }
   const cleaned = raw.replace(/\s+/g, ' ').trim();
   const length = [...cleaned].length;
   if (length < CLASS_EXPERIMENT_TEXT_MIN) {
     return {
       ok: false,
-      message: `환경 실험은 ${CLASS_EXPERIMENT_TEXT_MIN}자 이상 적어 주세요.`,
+      message: t(
+        `환경 실험은 ${CLASS_EXPERIMENT_TEXT_MIN}자 이상 적어 주세요.`,
+        `Write at least ${CLASS_EXPERIMENT_TEXT_MIN} characters for the class experiment.`,
+      ),
     };
   }
   if (length > CLASS_EXPERIMENT_TEXT_MAX) {
     return {
       ok: false,
-      message: `환경 실험은 ${CLASS_EXPERIMENT_TEXT_MAX}자까지 쓸 수 있어요.`,
+      message: t(
+        `환경 실험은 ${CLASS_EXPERIMENT_TEXT_MAX}자까지 쓸 수 있어요.`,
+        `The class experiment can be up to ${CLASS_EXPERIMENT_TEXT_MAX} characters.`,
+      ),
     };
   }
   return { ok: true, value: cleaned };

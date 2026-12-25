@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { contentPack, getTypeOrNull } from './content';
 import { AXIS_ORDER } from './scoring';
 import type { Axis, AxisScores, TestResult } from './types';
@@ -38,10 +39,12 @@ export function findPreviousResult(
 }
 
 export function describeDelta(axis: Axis, delta: number): string {
-  if (delta === 0) return '그대로';
+  if (delta === 0) return t('그대로', 'Same');
   const meta = contentPack.axes[axis];
-  if (delta > 0) return `+${delta} · ${meta.highLabel} 쪽`;
-  return `${delta} · ${meta.lowLabel} 쪽`;
+  if (delta > 0) {
+    return t(`+${delta} · ${meta.highLabel} 쪽`, `+${delta} · ${meta.highLabel} side`);
+  }
+  return t(`${delta} · ${meta.lowLabel} 쪽`, `${delta} · ${meta.lowLabel} side`);
 }
 
 /**

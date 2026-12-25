@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { type IconName, icon } from './icons';
 
 export interface ConfirmDialogOptions {
@@ -53,7 +54,7 @@ export function openConfirmDialog(options: ConfirmDialogOptions): Promise<boolea
     cancelBtn.type = 'button';
     cancelBtn.className = 'btn btn-secondary';
     cancelBtn.dataset.action = 'cancel';
-    cancelBtn.textContent = options.cancelLabel ?? '취소';
+    cancelBtn.textContent = options.cancelLabel ?? t('취소', 'Cancel');
 
     const confirmBtn = document.createElement('button');
     confirmBtn.type = 'button';

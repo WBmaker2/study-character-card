@@ -2,8 +2,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   applyContentPack,
   BANNED_WORDS,
+  BANNED_WORDS_EN,
   contentPack,
   defaultContentPack,
+  defaultContentPacks,
   getQuestion,
   getReachableTypeCodes,
   getType,
@@ -12,6 +14,7 @@ import {
   getTypeOrNull,
   isUsingCustomContent,
   resetContentPack,
+  setContentLocale,
   validateContentPack,
 } from '../../src/domain/content';
 import { AXES, TYPE_CODES } from '../../src/domain/types';
@@ -331,5 +334,90 @@ describe('학급 맞춤 콘텐츠 적용', () => {
     expect(outcome.ok).toBe(false);
     if (!outcome.ok) expect(outcome.errors.length).toBeGreaterThan(0);
     expect(contentPack).toBe(defaultContentPack);
+  });
+});
+
+describe('영어 콘텐츠팩(content.en.json)', () => {
+  afterEach(() => {
+    setContentLocale('ko');
+  });
+
+  it('영어 규칙으로 검증을 통과하고 9문항·8유형·중·고등 말투를 갖춘다', () => {
+    const pack = defaultContentPacks.en;
+    expect(validateContentPack(pack, 'en')).toEqual([]);
+    expect(pack.version).toBe(1);
+    expect(pack.disclaimer).toMatch(/diagnosis/i);
+    expect(pack.questions).toHaveLength(9);
+    expect(pack.types).toHaveLength(8);
+    expect([...getReachableTypeCodes(pack)].sort()).toEqual([...TYPE_CODES].sort());
+    expect(pack.questions[0].text).toBe('When I wake up in the morning, I study better.');
+    for (const question of pack.questions) {
+      expect(question.text.endsWith('?')).toBe(false);
+      expect(question.easyText).not.toBe(question.text);
+      expect(question.easyText.length).toBeGreaterThanOrEqual(8);
+    }
+    for (const type of pack.types) {
+      expect(type.name.length).toBeGreaterThanOrEqual(2);
+      expect(type.alias.length).toBeGreaterThanOrEqual(10);
+      expect(type.strengths).toHaveLength(3);
+      expect(type.watchOuts).toHaveLength(2);
+      expect(type.tips).toHaveLength(3);
+      expect(type.senior.description.split(/[.!?]/).filter(Boolean).length).toBeGreaterThanOrEqual(
+        2,
+      );
+      expect(type.senior.tips).toHaveLength(3);
+      for (const word of BANNED_WORDS_EN) {
+        const all = [
+          type.name,
+          type.alias,
+          type.description,
+          ...type.strengths,
+          ...type.watchOuts,
+          ...type.tips,
+          type.todayExperiment,
+          type.togetherTip,
+        ].join(' ');
+        expect(all.toLowerCase(), `${type.code} has banned word ${word}`).not.toContain(
+          word.toLowerCase(),
+        );
+      }
+    }
+  });
+
+  it('영어 규칙에 맞지 않는 콘텐츠는 거부한다', () => {
+    const pack = JSON.parse(
+      JSON.stringify(defaultContentPacks.en),
+    ) as typeof defaultContentPacks.en;
+    pack.disclaimer = 'A playful study-habit hint.';
+    expect(validateContentPack(pack, 'en').some((error) => error.includes('disclaimer'))).toBe(
+      true,
+    );
+
+    const banned = JSON.parse(
+      JSON.stringify(defaultContentPacks.en),
+    ) as typeof defaultContentPacks.en;
+    banned.types[0].tips[0] = 'You are a genius at studying.';
+    expect(validateContentPack(banned, 'en').some((error) => error.includes('genius'))).toBe(true);
+
+    const question = JSON.parse(
+      JSON.stringify(defaultContentPacks.en),
+    ) as typeof defaultContentPacks.en;
+    question.questions[0].text = 'Do I study better in the morning?';
+    expect(validateContentPack(question, 'en').some((error) => error.includes('평서문'))).toBe(
+      true,
+    );
+  });
+
+  it('setContentLocale로 활성 팩을 바꾸고 기본 팩으로 되돌린다', () => {
+    setContentLocale('en');
+    expect(contentPack).toBe(defaultContentPacks.en);
+    expect(getType('MIT').name).toBe('Morning Chatter Runner');
+    expect(getQuestion('q1')?.easyText).toBe('I study better in the morning.');
+    expect(isUsingCustomContent()).toBe(false);
+    resetContentPack();
+    expect(contentPack).toBe(defaultContentPacks.en);
+    setContentLocale('ko');
+    expect(contentPack).toBe(defaultContentPacks.ko);
+    expect(getType('MIT').name).toBe('아침 왁자지껄 러너');
   });
 });

@@ -1,5 +1,7 @@
 /** 교사용 수업 가이드·인쇄 자료에 쓰는 정적 콘텐츠. */
 
+import { pick } from '../i18n';
+
 export interface QuickStartStep {
   title: string;
   detail: string;
@@ -180,3 +182,193 @@ export const FAMILY_AXIS_GUIDE: readonly { title: string; text: string }[] = [
     text: '친구와 함께할 때 집중이 잘되는지, 조용한 혼자만의 공간이 필요한지 살펴본 결과예요.',
   },
 ];
+
+const QUICK_START_STEPS_EN: readonly QuickStartStep[] = [
+  {
+    title: 'Set class size (optional)',
+    detail:
+      'Set the class size with Edit count on the distribution screen to see the participation rate. If it is 0, responses are counted without a limit.',
+  },
+  {
+    title: 'Pick how to collect responses',
+    detail:
+      'Quick hand tally counts raised hands by type right away. Continue lets students pass a device around and add responses anonymously on the result screen.',
+  },
+  {
+    title: 'Talk together about the distribution',
+    detail:
+      'Show the distribution large in Board mode and talk about study environments with the two discussion questions. You can hand out the worksheet and experiment cards from Print materials.',
+  },
+];
+
+const ANONYMOUS_TIPS_EN: readonly string[] = [
+  'When students raise their hands, friends may see their type. Please also suggest raising hands with eyes closed or writing answers on paper.',
+  'Please tell students first that anyone who feels uncomfortable taking part may skip.',
+  'The distribution is only a way to talk about the class environment, not a personal record. Do not use the results for grades, behavior evaluations, or counseling records.',
+];
+
+const LESSON_FLOWS_EN: readonly LessonFlow[] = [
+  {
+    id: 'short',
+    label: '20–30 min lesson',
+    total: 'About 25 min',
+    summary: 'A basic flow with the test, a short discussion, and one experiment to try.',
+    steps: [
+      {
+        time: '5 min',
+        title: 'Take the test',
+        detail:
+          'Students answer 9 questions on their own or by passing a device around, then get their card.',
+      },
+      {
+        time: '5 min',
+        title: 'Share cards with a partner',
+        detail: 'Each student tells a partner their type name and one experiment to try today.',
+      },
+      {
+        time: '10 min',
+        title: 'View distribution · Discuss',
+        detail:
+          'Look at the class distribution together and talk using the two discussion questions.',
+      },
+      {
+        time: '5 min',
+        title: 'Choose an experiment',
+        detail: 'Pick one experiment for the class to try this week.',
+      },
+    ],
+  },
+  {
+    id: 'full',
+    label: '40 min lesson',
+    total: '40 min',
+    summary: 'A fuller flow with time to decorate and share cards and to make an action plan.',
+    steps: [
+      {
+        time: '5 min',
+        title: 'Take the test',
+        detail: 'Answer 9 questions and get your own study character card.',
+      },
+      {
+        time: '10 min',
+        title: 'Decorate · Share cards',
+        detail:
+          'Choose a nickname and theme to decorate your card, then each group member introduces theirs.',
+      },
+      {
+        time: '10 min',
+        title: 'View distribution · Discuss',
+        detail:
+          'View the distribution large in Board mode and talk using the discussion questions.',
+      },
+      {
+        time: '10 min',
+        title: 'Choose an experiment',
+        detail: 'Fill out the experiment card together and decide on this week’s action plan.',
+      },
+      {
+        time: '5 min',
+        title: 'Wrap up',
+        detail:
+          'Save the chosen experiment in your experiment notebook and agree to look back on it in 3 days.',
+      },
+    ],
+  },
+];
+
+const CONVERSATION_GOOD_EN: readonly string[] = [
+  'Which part of this card feels similar to you?',
+  'Which experiment from today seems most doable right now?',
+  'When and where do you feel most comfortable studying?',
+];
+
+const CONVERSATION_AVOID_EN: readonly string[] = [
+  "You're the spontaneous type, so you probably can't make plans.",
+  "This type doesn't get better grades.",
+  "That's just the way you are.",
+];
+
+const EXPERIMENT_PRESETS_EN: readonly string[] = [
+  'Take 10 quiet minutes',
+  'Explain something to a partner for 5 minutes',
+  'Say three goals for today before class starts',
+  'Try sitting in a different seat',
+];
+
+const PRINT_MATERIALS_EN: readonly PrintMaterialInfo[] = [
+  {
+    mode: 'poster',
+    title: 'Distribution poster',
+    description:
+      'Fits the 8-type, 3-axis distribution, two discussion questions, and a respect message on one A4 page.',
+    buttonLabel: 'Print poster',
+  },
+  {
+    mode: 'worksheet',
+    title: 'Discussion worksheet',
+    description:
+      'A worksheet for groups to look at the distribution, write, and talk together. The current distribution summary goes at the top.',
+    buttonLabel: 'Print worksheet',
+  },
+  {
+    mode: 'experiment',
+    title: 'Experiment card',
+    description:
+      'A card to write down and post the experiment you will try this week. Choose an experiment below or enter your own.',
+    buttonLabel: 'Print experiment card',
+  },
+  {
+    mode: 'family',
+    title: 'Family letter',
+    description:
+      'A one-page conversation guide to share with families. It does not include individual results or scores.',
+    buttonLabel: 'Print family letter',
+  },
+];
+
+const FAMILY_AXIS_GUIDE_EN: readonly { title: string; text: string }[] = [
+  {
+    title: 'Morning · Evening',
+    text: 'This result looks at when your mind feels clearest during the day. It shows whether morning or evening feels more comfortable for you.',
+  },
+  {
+    title: 'Planned · Spontaneous',
+    text: 'This result looks at whether you like to decide what to do before you start studying or go with whatever comes to mind.',
+  },
+  {
+    title: 'Together · Alone',
+    text: 'This result looks at whether you focus better with friends or need a quiet space to yourself.',
+  },
+];
+
+export function getQuickStartSteps(): readonly QuickStartStep[] {
+  return pick(QUICK_START_STEPS, QUICK_START_STEPS_EN);
+}
+
+export function getAnonymousTips(): readonly string[] {
+  return pick(ANONYMOUS_TIPS, ANONYMOUS_TIPS_EN);
+}
+
+export function getLessonFlows(): readonly LessonFlow[] {
+  return pick(LESSON_FLOWS, LESSON_FLOWS_EN);
+}
+
+export function getConversationGood(): readonly string[] {
+  return pick(CONVERSATION_GOOD, CONVERSATION_GOOD_EN);
+}
+
+export function getConversationAvoid(): readonly string[] {
+  return pick(CONVERSATION_AVOID, CONVERSATION_AVOID_EN);
+}
+
+export function getExperimentPresets(): readonly string[] {
+  return pick(EXPERIMENT_PRESETS, EXPERIMENT_PRESETS_EN);
+}
+
+export function getPrintMaterials(): readonly PrintMaterialInfo[] {
+  return pick(PRINT_MATERIALS, PRINT_MATERIALS_EN);
+}
+
+export function getFamilyAxisGuide(): readonly { title: string; text: string }[] {
+  return pick(FAMILY_AXIS_GUIDE, FAMILY_AXIS_GUIDE_EN);
+}

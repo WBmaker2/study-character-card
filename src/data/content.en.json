@@ -1,0 +1,355 @@
+{
+  "version": 1,
+  "disclaimer": "A playful study-habit hint, not a diagnosis or a test that grades you.",
+  "axes": {
+    "morning": {
+      "highLabel": "Morning",
+      "lowLabel": "Evening",
+      "highChar": "M",
+      "lowChar": "E"
+    },
+    "planner": {
+      "highLabel": "Plan",
+      "lowLabel": "Spontaneous",
+      "highChar": "P",
+      "lowChar": "I"
+    },
+    "together": {
+      "highLabel": "Together",
+      "lowLabel": "Solo",
+      "highChar": "T",
+      "lowChar": "S"
+    }
+  },
+  "questions": [
+    {
+      "easyText": "I study better in the morning.",
+      "id": "q1",
+      "axis": "morning",
+      "text": "When I wake up in the morning, I study better.",
+      "direction": "positive"
+    },
+    {
+      "easyText": "Studying late at night feels easier.",
+      "id": "q2",
+      "axis": "morning",
+      "text": "I find it easier to study late at night.",
+      "direction": "reverse"
+    },
+    {
+      "easyText": "I get up early even the day before a test.",
+      "id": "q3",
+      "axis": "morning",
+      "text": "Even the day before a test, I get up early to prepare.",
+      "direction": "positive"
+    },
+    {
+      "easyText": "I list what to do before I study.",
+      "id": "q4",
+      "axis": "planner",
+      "text": "Before I start studying, I write down what to do in order.",
+      "direction": "positive"
+    },
+    {
+      "easyText": "I try to stick to the plan I made.",
+      "id": "q5",
+      "axis": "planner",
+      "text": "Once I make a plan, I try hard to stick to it.",
+      "direction": "positive"
+    },
+    {
+      "easyText": "I like choosing what to do as I go.",
+      "id": "q6",
+      "axis": "planner",
+      "text": "I prefer deciding what to do on the spot.",
+      "direction": "reverse"
+    },
+    {
+      "easyText": "Studying with friends helps me focus.",
+      "id": "q7",
+      "axis": "together",
+      "text": "I focus better when I study with friends.",
+      "direction": "positive"
+    },
+    {
+      "easyText": "I focus well in a quiet place alone.",
+      "id": "q8",
+      "axis": "together",
+      "text": "I focus well when I study alone in a quiet place.",
+      "direction": "reverse"
+    },
+    {
+      "easyText": "I get better ideas when I work in a group.",
+      "id": "q9",
+      "axis": "together",
+      "text": "When I work on a group project, I get better ideas.",
+      "direction": "positive"
+    }
+  ],
+  "types": [
+    {
+      "code": "MPS",
+      "name": "Quiet Morning Architect",
+      "alias": "A solo deep thinker who lays out the day under clear morning light",
+      "description": "You feel strong when your clear morning mind calmly sorts out what to do today. When you focus alone in a quiet spot, what you learn tends to stay with you for a long time. You move steadily at your own pace, using planning and deep focus as your tools.",
+      "strengths": [
+        "Your mind is clear in the morning, so starting feels quick.",
+        "You put tasks in order and keep track of your flow.",
+        "You have the power to focus deeply in a quiet space."
+      ],
+      "watchOuts": [
+        "When a plan goes off track, you may feel rushed inside.",
+        "If you try to solve everything alone, you may miss a moment when you need help."
+      ],
+      "tips": [
+        "Use the first 30 minutes of your morning for one important study task.",
+        "Write a 10-minute break into your plan too.",
+        "If a problem is stuck for 15 minutes, ask a friend or teacher."
+      ],
+      "todayExperiment": "Start your most important morning study task 10 minutes early",
+      "togetherTip": "Explain what you organized alone to a friend for 5 minutes to spot gaps.",
+      "themeColor": "cobalt",
+      "senior": {
+        "description": "You are most efficient when you use your clear morning mind to set the day's priorities. Deep solo focus in a quiet place is one of your strengths. Even when tests and projects overlap, you tend to work through them calmly with your own routine.",
+        "tips": [
+          "Spend the first 30 minutes of your morning on your most important assignment.",
+          "Leave a 15-minute buffer in your plan so surprises do not shake you.",
+          "List any problem that takes more than 30 minutes and move to the next subject."
+        ],
+        "todayExperiment": "Start your most important morning assignment 15 minutes early",
+        "togetherTip": "Explain a solution you organized alone to a friend for 5 minutes to reveal gaps."
+      }
+    },
+    {
+      "code": "MPT",
+      "name": "Sunny Morning Buddy",
+      "alias": "A planner who sets the pace with friends in the morning",
+      "description": "You gather energy early in the morning and enjoy sorting out tasks to finish them with friends. Talking things through and adjusting plans together keeps boredom away. You open a group's day with bright energy.",
+      "strengths": [
+        "You open the door to studying with a good mood in the morning.",
+        "You organize tasks and match pace with friends.",
+        "Learning through conversation keeps things in your memory longer."
+      ],
+      "watchOuts": [
+        "When chatting with friends runs long, talk can take over your plan.",
+        "Matching someone else's pace may make you miss your own break time."
+      ],
+      "tips": [
+        "Share three goals for today with each other when you start studying together.",
+        "Split time into 15 minutes of focus and 5 minutes of talking.",
+        "Always keep 10 quiet minutes alone to wrap up."
+      ],
+      "todayExperiment": "Before studying, share one line about today's goal with a friend",
+      "togetherTip": "Solve the same problem separately, then explain different solutions for 5 minutes.",
+      "themeColor": "amber",
+      "senior": {
+        "description": "You build study momentum quickly in the morning and work well when you organize tasks and act with friends. Checking each other's plans while studying together keeps your motivation alive. You tend to create a clear start and finish even in group projects.",
+        "tips": [
+          "Share three goals for today before starting a study session.",
+          "Try 50 minutes of focus and 10 minutes of rest to manage time together.",
+          "Always keep 10 minutes for reviewing alone after studying together."
+        ],
+        "todayExperiment": "Write three study goals and compare them with a friend",
+        "togetherTip": "Solve the same problem on your own, then explain different solutions for 5 minutes."
+      }
+    },
+    {
+      "code": "MIS",
+      "name": "Morning Lightning Explorer",
+      "alias": "A solo experimenter who tries a new approach every morning",
+      "description": "When an idea flashes in the morning, you want to try it right away. Your eyes light up when you test things your own way instead of following a fixed frame. You quietly explore alone and find new paths.",
+      "strengths": [
+        "You are not afraid of a new method and try it right away.",
+        "You turn morning ideas into action quickly.",
+        "You focus alone and find solutions that others do not."
+      ],
+      "watchOuts": [
+        "Starting many things at once can make it hard to finish them.",
+        "Moving without a plan can make you forget important homework."
+      ],
+      "tips": [
+        "Before trying a new method, decide when you will stop.",
+        "When an idea pops up, just note it and finish what you are studying now.",
+        "At the end of the day, write one method that worked for you."
+      ],
+      "todayExperiment": "Choose one different study method and try it for 10 minutes",
+      "togetherTip": "Introduce a clever solution you found to a friend for 3 minutes.",
+      "themeColor": "coral",
+      "senior": {
+        "description": "You have the drive to turn morning ideas into experiments quickly. You work efficiently when you try your own methods and adjust them instead of following a fixed study routine. Finding new solutions through solo focus is a real strength.",
+        "tips": [
+          "When trying a new study method, set a 30-minute timer and note the effect.",
+          "Do not start several subjects at once; finish one before moving on.",
+          "At the end of the day, record one method that worked."
+        ],
+        "todayExperiment": "Pick a different study method, try it for 30 minutes, and take notes",
+        "togetherTip": "Introduce a solution you found to a friend for 3 minutes and get feedback."
+      }
+    },
+    {
+      "code": "MIT",
+      "name": "Morning Chatter Runner",
+      "alias": "A spontaneous learner who jumps in and learns with friends from the start",
+      "description": "Your energy is high from the morning, and your mind works best when you learn by talking with friends. Rather than making a detailed plan, you jump in first and find the way as you go. You have the quickness to try new things fast.",
+      "strengths": [
+        "Your energy rises quickly, so starting feels light.",
+        "Learning through conversation keeps things in your memory longer.",
+        "You are not afraid to try a new method."
+      ],
+      "watchOuts": [
+        "Without a plan before starting, you may lose track of what to do.",
+        "When talking with friends runs long, you may run out of time to wrap up."
+      ],
+      "tips": [
+        "Five minutes before studying, write down just three tasks for today.",
+        "Try 15 minutes of explaining to a friend, then 5 minutes of quiet review.",
+        "Try making your first morning subject the hardest one."
+      ],
+      "todayExperiment": "Start your hardest subject for 10 minutes in the morning",
+      "togetherTip": "Before teaching each other, take 1 minute to decide the order you will explain.",
+      "themeColor": "berry",
+      "senior": {
+        "description": "Your energy rises in the morning, and you understand things quickly when you discuss them with friends. You tend to start fast and solve problems by jumping in rather than making a detailed plan. Your drive to begin new tasks right away is a strength.",
+        "tips": [
+          "Before studying, write just three tasks and set their order.",
+          "Try 15 minutes of explaining to a friend, then 5 minutes of solo review.",
+          "Try setting your most stressful subject as your first morning subject."
+        ],
+        "todayExperiment": "Start your hardest subject for 15 minutes in the morning",
+        "togetherTip": "Before explaining to each other, take 1 minute to agree on each person's part and time."
+      }
+    },
+    {
+      "code": "EPS",
+      "name": "Quiet Night Strategist",
+      "alias": "A strategist who plans alone and finishes calmly in the quiet night",
+      "description": "Your mind clears when the day grows quiet at night, and you feel strong when you sit alone to plan and calmly finish. You may look quiet outside, but your head is full of detailed strategies. You steadily see things through to the end.",
+      "strengths": [
+        "Your focus deepens in the quiet night.",
+        "You organize tasks strategically and finish them calmly.",
+        "You have the persistence to finish alone."
+      ],
+      "watchOuts": [
+        "Studying too late can make the next morning tiring.",
+        "Stuck on a problem alone, you may spend too much time on it."
+      ],
+      "tips": [
+        "Before night study, decide the time you will stop.",
+        "In the last 5 minutes before bed, write just three tasks for tomorrow.",
+        "If stuck for more than 30 minutes, write a question to ask tomorrow."
+      ],
+      "todayExperiment": "Set a time to finish studying today and set an alarm for it",
+      "togetherTip": "Show your solo plan to a friend and pick one part to do together.",
+      "themeColor": "violet",
+      "senior": {
+        "description": "Your mind clears when the day grows quiet at night, and you focus well when you plan alone and finish. You may seem quiet outside, but you draw detailed strategies in your head. Even during test periods, you tend to prepare calmly with your own routine.",
+        "tips": [
+          "Set your finish time first and start night study with a timer.",
+          "In the last 5 minutes before bed, write just three tasks for tomorrow.",
+          "If stuck for more than 30 minutes, write what to ask tomorrow and go to bed."
+        ],
+        "todayExperiment": "Set a time to finish studying today and set an alarm for it",
+        "togetherTip": "Show your solo plan to a friend and pick one part to do together."
+      }
+    },
+    {
+      "code": "EPT",
+      "name": "Moonlit Study Planner",
+      "alias": "A planner who splits roles with friends at night and follows through",
+      "description": "In the evening you sit calmly, make a plan, and feel proud when you split roles with friends and finish together. You enjoy checking on each other as you move toward a goal. You create a calm mood without making noise.",
+      "strengths": [
+        "You use evening time to make a calm plan.",
+        "You split roles with friends and do your part.",
+        "You make the mood comfortable when studying together."
+      ],
+      "watchOuts": [
+        "If a friend loses pace, your own plan may wobble too.",
+        "Studying together late into the night can leave you short on sleep."
+      ],
+      "tips": [
+        "When starting a group session, set roles and a finish time together.",
+        "Take 20 minutes of solo focus first, then check in together.",
+        "Finish night study at least 30 minutes before bed."
+      ],
+      "todayExperiment": "Before studying with a friend, set each person's role and finish time",
+      "togetherTip": "Write each person's part on a small note and put it where you both can see it.",
+      "themeColor": "teal",
+      "senior": {
+        "description": "You use evening time to make plans, and your focus lasts when you split roles with friends and finish together. You are good at moving toward a goal while checking each other's progress. In group projects, you handle role sharing and deadlines reliably.",
+        "tips": [
+          "When starting a session, set roles and a finish time together.",
+          "Try 25 minutes of individual focus followed by 5 minutes of checking together.",
+          "Finish late-night study 30 minutes before bed to keep your rhythm."
+        ],
+        "todayExperiment": "Before starting a study session, set roles and a finish time",
+        "togetherTip": "Write each person's part on a small note where you both can see it."
+      }
+    },
+    {
+      "code": "EIS",
+      "name": "Midnight Spark Immerser",
+      "alias": "An immerser who catches fire late at night and dives all the way in",
+      "description": "Late at night a spark of focus suddenly catches, and once you dive in alone it is hard to stop. Even without a set frame, you have the strength to finish when interest takes over. You immerse yourself in your own rhythm.",
+      "strengths": [
+        "When interest sparks, you dive in with deep focus.",
+        "You solve things your own way without being tied to a frame.",
+        "Once you catch fire, you have the power to finish."
+      ],
+      "watchOuts": [
+        "Staying up late can throw off your daily rhythm.",
+        "Starting without a plan can make you miss important tasks."
+      ],
+      "tips": [
+        "Before focus begins, set an alarm for your finish time.",
+        "Before bed, note one thing you must do tomorrow to feel prepared.",
+        "Finish important tasks before 10 at night if you can."
+      ],
+      "todayExperiment": "Set a 10-minute timer and start with a subject you like",
+      "togetherTip": "Explain what you immersed yourself in alone to a friend for 3 minutes the next day.",
+      "themeColor": "navy",
+      "senior": {
+        "description": "When night grows deep, a spark of focus catches and you dive in alone. You dig into subjects that interest you and solve them in your own way. Once immersion starts your concentration is high, but managing your daily rhythm matters.",
+        "tips": [
+          "Before immersion begins, set a finish time and an alarm.",
+          "Before bed, note one must-do task for tomorrow and wrap up.",
+          "Finish important assignments before 11 at night if possible."
+        ],
+        "todayExperiment": "Study a subject you like with a 25-minute timer and finish it",
+        "togetherTip": "Explain what you immersed yourself in alone to a friend for 3 minutes the next day."
+      }
+    },
+    {
+      "code": "EIT",
+      "name": "Flame Deadline Mate",
+      "alias": "A flame mate who joins forces with friends right before a deadline",
+      "description": "As a deadline nears, your focus shoots up, and joining forces with friends gives you more power than usual. You are good at splitting roles on the spot and moving quickly. You enjoy the thrill of getting through a crunch together.",
+      "strengths": [
+        "Your focus rises a lot as a deadline gets close.",
+        "You split roles quickly with friends on the spot.",
+        "You keep the mood bright even in tough moments."
+      ],
+      "watchOuts": [
+        "Rushing right before a deadline can leave you exhausted.",
+        "Putting off a plan can leave you handling tasks alone."
+      ],
+      "tips": [
+        "Set your own deadline one day before the real one.",
+        "For a big task, do just the first 10 minutes to spark your fire.",
+        "When working together, write roles on paper and check them together."
+      ],
+      "todayExperiment": "Set your own deadline one day earlier than the real one",
+      "togetherTip": "Before deadlines pile up, take 10 minutes with a friend to split roles early.",
+      "themeColor": "rose",
+      "senior": {
+        "description": "As a deadline approaches, your focus rises sharply, and joining forces with friends helps you achieve more than usual. You are strong at splitting roles on the spot and moving fast. Still, starting early matters so you do not cram right before the deadline.",
+        "tips": [
+          "Set your own deadline one day before the real one and start.",
+          "For a big assignment, do just the first 10 minutes to get the fire going.",
+          "When working together, write roles and deadline on paper and share them."
+        ],
+        "todayExperiment": "Set your own deadline one day earlier than the real one",
+        "togetherTip": "Before deadlines pile up, take 10 minutes with a friend to split roles early."
+      }
+    }
+  ]
+}

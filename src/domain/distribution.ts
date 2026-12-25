@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { contentPack } from './content';
 import { type Axis, type ClassCounts, type ContentPack, TYPE_CODES, type TypeCode } from './types';
 
@@ -147,11 +148,17 @@ export function withClassDelta(
 /** 학급 인원(total)을 바꿀 수 있는지 확인한다. 0은 제한 없음, 이미 집계된 인원보다 작게 줄일 수 없다. */
 export function validateClassTotal(nextTotal: number, counts: TypeCountMap): string | null {
   if (!Number.isInteger(nextTotal) || nextTotal < 0 || nextTotal > 99) {
-    return '학급 인원은 0에서 99 사이의 정수로 넣어 주세요.';
+    return t(
+      '학급 인원은 0에서 99 사이의 정수로 넣어 주세요.',
+      'Enter a class size as a whole number from 0 to 99.',
+    );
   }
   const counted = totalParticipants(counts);
   if (nextTotal > 0 && nextTotal < counted) {
-    return `이미 ${counted}명이 집계되어 학급 인원을 ${counted}명보다 작게 정할 수 없어요.`;
+    return t(
+      `이미 ${counted}명이 집계되어 학급 인원을 ${counted}명보다 작게 정할 수 없어요.`,
+      `${counted} people are already counted, so the class size cannot be set below ${counted}.`,
+    );
   }
   return null;
 }

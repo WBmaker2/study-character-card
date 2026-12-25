@@ -50,16 +50,18 @@ export function subscribePwa(listener: (next: PwaState) => void): () => void {
   return () => listeners.delete(listener);
 }
 
+import { t } from '../i18n';
+
 export function offlineStatusLabel(status: OfflineStatus): string {
   switch (status) {
     case 'ready':
-      return '오프라인 사용 가능';
+      return t('오프라인 사용 가능', 'Offline ready');
     case 'update':
-      return '오프라인 사용 가능 · 새 버전 준비됨';
+      return t('오프라인 사용 가능 · 새 버전 준비됨', 'Offline ready · update available');
     case 'unsupported':
-      return '온라인 연결 필요';
+      return t('온라인 연결 필요', 'Internet connection needed');
     default:
-      return '오프라인 준비 중…';
+      return t('오프라인 준비 중…', 'Preparing offline…');
   }
 }
 

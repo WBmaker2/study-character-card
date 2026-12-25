@@ -170,7 +170,27 @@ describe('설정과 별명', () => {
       nickname: '',
       tone: 'basic',
       easyRead: false,
+      locale: 'ko',
+      autoRead: true,
     });
+  });
+
+  it('설정의 언어(locale)와 자동 읽어주기(autoRead)를 저장하고 잘못된 값은 기본값으로 되돌린다', () => {
+    const storage = new MemoryStorage();
+    const store = createLocalStore(storage);
+    expect(store.loadSettings().locale).toBe('ko');
+    expect(store.loadSettings().autoRead).toBe(true);
+
+    const saved = store.saveSettings({ ...store.loadSettings(), locale: 'en', autoRead: false });
+    expect(saved.locale).toBe('en');
+    expect(saved.autoRead).toBe(false);
+    expect(store.loadSettings().locale).toBe('en');
+    expect(store.loadSettings().autoRead).toBe(false);
+
+    storage.setItem(storageKeys.settings, JSON.stringify({ locale: 'jp', autoRead: 'yes' }));
+    const fallback = store.loadSettings();
+    expect(fallback.locale).toBe('ko');
+    expect(fallback.autoRead).toBe(true);
   });
 
   it('설정을 저장하면 별명이 :lastNickname에도 함께 저장되고 말투·쉬운 말 문항도 보존된다', () => {
@@ -183,6 +203,8 @@ describe('설정과 별명', () => {
       nickname: '민지',
       tone: 'senior',
       easyRead: true,
+      locale: 'ko',
+      autoRead: true,
     });
     expect(store.loadSettings()).toEqual({
       theme: 'sunset',
@@ -191,6 +213,8 @@ describe('설정과 별명', () => {
       nickname: '민지',
       tone: 'senior',
       easyRead: true,
+      locale: 'ko',
+      autoRead: true,
     });
     expect(JSON.parse(storage.getItem(storageKeys.lastNickname) ?? 'null')).toBe('민지');
 
@@ -235,6 +259,8 @@ describe('설정과 별명', () => {
       nickname: '별',
       tone: 'senior',
       easyRead: true,
+      locale: 'en',
+      autoRead: false,
     });
 
     store.clearAllData();
